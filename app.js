@@ -16,6 +16,11 @@ const UI = {
     roundTip: 'Arrondir les machines (horloge ajustée)', fit: 'Ajuster la vue', snap: 'Magnétisme de grille', newTip: 'Nouvelle usine',
     export: 'Exporter (.json)', import: 'Importer (.json)', help: 'Aide et raccourcis',
     summary: 'Bilan de l’usine', power: 'Énergie', consumed: 'Consommée', produced: 'Produite', net: 'Bilan net', peak: 'max',
+    vFactory: 'Usine', vMap: 'Carte', mapTitle: 'Carte des ressources', mapShow: 'Afficher', mapAll: 'Tous', mapFree: 'Libres', mapUsedOnly: 'Utilisés',
+    mapNode: 'Filon', mapGeyser: 'Geyser', mapSat: 'Puits de ressource', mapWell: 'Gisement de puits', mapSats: 'Puits', mapRate: 'Débit',
+    mapAdd: 'Ajouter à l’usine', mapAddWell: 'Ajouter les puits', mapGoto: 'Voir dans l’usine', mapUnlink: 'Délier', mapUsed: 'UTILISÉ', mapAdded: 'ajouté(s) à l’usine',
+    mapShowOn: 'Voir sur la carte', mapOcNote: 'à 250 % (plafonné par le convoyeur Mk.6)',
+    mapHelp: 'Clique un filon pour l’ajouter à ton usine avec sa pureté. Les filons déjà utilisés sont entourés d’orange. Glisser pour déplacer, molette ou pincer pour zoomer, double-clic pour zoomer, M pour changer de vue.',
     problems: 'Problèmes', cascade: 'machine(s) ralentie(s) en aval', noProblem: 'Aucun problème détecté', starved: 'Manque', missing: 'manque', surplusBlocked: 'Surplus bloqué',
     overBelt: 'Débit au-delà du convoyeur Mk.6', overPipe: 'Débit au-delà du tuyau Mk.2',
     resources: 'Ressources brutes', products: 'Production finale', machines: 'Machines', buildCost: 'Coût de construction',
@@ -44,7 +49,7 @@ const UI = {
       ['Glisser sur le fond', 'Sélection rectangulaire (Maj pour ajouter)'], ['Clic droit / molette / Espace + glisser', 'Déplacer la vue'],
       ['Ctrl + molette / pincer', 'Zoom'], ['Suppr', 'Supprimer la sélection'], ['Ctrl Z / Ctrl Maj Z', 'Annuler / Rétablir'],
       ['Ctrl C / X / V / D', 'Copier / Couper / Coller / Dupliquer'], ['Ctrl A', 'Tout sélectionner'], ['F', 'Ajuster la vue'], ['R', 'Arrondir la sélection'],
-      ['P', 'Ouvrir le planificateur'], ['G', 'Magnétisme de grille']],
+      ['P', 'Ouvrir le planificateur'], ['G', 'Magnétisme de grille'], ['M', 'Basculer Usine / Carte']],
     helpLegend: 'Port rouge : entrée en manque. Halo jaune : sortie qui bloque (surplus). Pointillés rouges : convoyeur insuffisant. Le pourcentage rouge sur une machine indique son efficacité réelle, propagée le long de la chaîne.',
   },
   en: {
@@ -52,6 +57,11 @@ const UI = {
     roundTip: 'Round machine counts (adjust clock)', fit: 'Fit view', snap: 'Snap to grid', newTip: 'New factory',
     export: 'Export (.json)', import: 'Import (.json)', help: 'Help & shortcuts',
     summary: 'Factory summary', power: 'Power', consumed: 'Consumed', produced: 'Produced', net: 'Net balance', peak: 'peak',
+    vFactory: 'Factory', vMap: 'Map', mapTitle: 'Resource map', mapShow: 'Show', mapAll: 'All', mapFree: 'Free', mapUsedOnly: 'Used',
+    mapNode: 'Node', mapGeyser: 'Geyser', mapSat: 'Resource well', mapWell: 'Well site', mapSats: 'Wells', mapRate: 'Rate',
+    mapAdd: 'Add to factory', mapAddWell: 'Add the wells', mapGoto: 'Show in factory', mapUnlink: 'Unlink', mapUsed: 'USED', mapAdded: 'added to the factory',
+    mapShowOn: 'Show on map', mapOcNote: 'at 250% (capped by Mk.6 belt)',
+    mapHelp: 'Click a node to add it to your factory with its purity. Nodes already in use are ringed in orange. Drag to pan, wheel or pinch to zoom, double-click to zoom in, M to switch view.',
     problems: 'Problems', cascade: 'machine(s) slowed down downstream', noProblem: 'No problem detected', starved: 'Shortage', missing: 'missing', surplusBlocked: 'Backed-up surplus',
     overBelt: 'Flow exceeds Mk.6 belt', overPipe: 'Flow exceeds Mk.2 pipe',
     resources: 'Raw resources', products: 'Final output', machines: 'Machines', buildCost: 'Build cost',
@@ -80,7 +90,7 @@ const UI = {
       ['Drag on background', 'Box select (Shift to add)'], ['Right / middle click / Space + drag', 'Pan'],
       ['Ctrl + wheel / pinch', 'Zoom'], ['Delete', 'Delete selection'], ['Ctrl Z / Ctrl Shift Z', 'Undo / Redo'],
       ['Ctrl C / X / V / D', 'Copy / Cut / Paste / Duplicate'], ['Ctrl A', 'Select all'], ['F', 'Fit view'], ['R', 'Round selection'],
-      ['P', 'Open the planner'], ['G', 'Snap to grid']],
+      ['P', 'Open the planner'], ['G', 'Snap to grid'], ['M', 'Switch Factory / Map']],
     helpLegend: 'Red port: starved input. Yellow halo: output backing up (surplus). Red dashes: undersupplied link. The red percentage on a machine is its real efficiency, propagated down the chain.',
   }
 };
@@ -355,8 +365,8 @@ function render() {
   renderEdges();
   applyView();
   renderSummary();
-  renderInspector();
-  $('#empty').hidden = S.nodes.length > 0;
+  if (!mapMode) renderInspector();
+  $('#empty').hidden = S.nodes.length > 0 || mapMode;
   $('[data-act=undo]').disabled = !hist.length;
   $('[data-act=redo]').disabled = !future.length;
   $('[data-act=snap]').classList.toggle('on', snap);
@@ -485,6 +495,7 @@ function renderInspector() {
       ${R.outs.length ? `<div class="sec"><h3>${t('outputs')}</h3>${io(R.outs, 'out')}</div>` : ''}
       <div class="sec"><div class="kv"><span class="k">${t('power')}</span><span class="v ${p > 0 ? 'ok' : ''}">${p > 0 ? '+' : p < 0 ? '−' : ''}${fmtMW(Math.abs(p))}</span></div>
       <div class="kv"><span class="k">${t('efficiency')}</span><span class="v ${f < 0.9999 ? 'bad' : 'ok'}">${Math.round(f * 1000) / 10} %</span></div></div>
+      ${n.mapNode && MAP_BY_ID[n.mapNode] ? `<div class="sec"><button class="btn" data-i="onMap" style="width:100%"><img src="ui/waypoints.png" alt="">${t('mapShowOn')}</button></div>` : ''}
       <div class="sec btns"><button class="btn" data-i="dup"><img src="ui/copy.png" alt="">${t('dup')}</button><button class="btn danger" data-i="del"><img src="ui/delete.png" alt="">${t('del')}</button></div>`;
   } else {
     const isSrc = n.type === 'source';
@@ -537,6 +548,7 @@ insp.addEventListener('click', e => {
   else if (b.dataset.i === 'round') roundSel();
   else if (b.dataset.i === 'balDown') balance(n, 'down');
   else if (b.dataset.i === 'balUp') balance(n, 'up');
+  else if (b.dataset.i === 'onMap') { const o = MAP_BY_ID[n.mapNode]; setView('map'); const r = mapEl.getBoundingClientRect(); const base = Math.min(r.width, r.height) / MAP_PX; if (!MV) mapFit(); MV.z = Math.max(MV.z, base * 6); MV.x = r.width / 2 - o.px * MV.z; MV.y = r.height / 2 - o.py * MV.z; openPop(o); }
 });
 function changeRecipe(n, name) {
   const old = RECIPES[n.recipe], nr = RECIPES[name]; if (!nr) return;
@@ -789,7 +801,7 @@ function copySel() {
 function paste(offset = 40) {
   if (!clip) return; commit();
   const map = {}; const ns = [];
-  for (const n of clip.nodes) { const c = { ...n, id: uid('n'), x: n.x + offset, y: n.y + offset }; map[n.id] = c.id; ns.push(c); }
+  for (const n of clip.nodes) { const c = { ...n, id: uid('n'), x: n.x + offset, y: n.y + offset }; delete c.mapNode; map[n.id] = c.id; ns.push(c); }
   S.nodes.push(...ns);
   for (const e of clip.edges) S.edges.push({ ...e, id: uid('e'), from: map[e.from], to: map[e.to] });
   clip = { nodes: ns.map(n => ({ ...n })), edges: clip.edges.map(e => ({ ...e, from: map[e.from], to: map[e.to] })) };
@@ -805,6 +817,8 @@ document.addEventListener('keydown', e => {
   if (e.target.matches('input,select,textarea')) return;
   if (!$('#modal').hidden) { if (e.key === 'Escape') closeModal(); return; }
   const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
+  if (!mod && k === 'm') { setView(mapMode ? 'factory' : 'map'); return; }
+  if (mapMode) { if (k === 'escape') closePop(); else if (k === 'f') { mapFit(); drawMap(); } else if (k === 'p') openPlanner(); return; }
   if (k === ' ') { spaceDown = true; e.preventDefault(); return; }
   if (mod && k === 'z') { e.shiftKey ? redo() : undo(); e.preventDefault(); }
   else if (mod && k === 'y') { redo(); e.preventDefault(); }
@@ -1111,6 +1125,239 @@ function openHelp() {
 }
 
 /* =====================================================================
+   MAP VIEW
+   ===================================================================== */
+const MAPN = window.MAP_NODES || [];
+const MAP_PX = 4096, MAP_MIN_X = -324698.832031, MAP_MIN_Y = -375000, MAP_SIZE = 750000;
+const mapEl = $('#mapView'), mcv = $('#mapCv'), mctx = mcv.getContext('2d'), mpop = $('#mapPop');
+const mapImg = new Image(); let mapReady = false;
+const PUR_COL = { Impure: '#ef4b4b', Normal: '#f2c037', Pure: '#6cc04a' };
+const PUR_F = { Impure: 0.5, Normal: 1, Pure: 2 };
+const mapIconName = it => it === 'Geyser' ? 'Geothermal Generator' : it;
+const iconCache = {};
+const iconImg = it => { const k = mapIconName(it); if (!iconCache[k]) { const im = new Image(); im.onload = () => mapMode && drawMap(); im.src = icon(k); iconCache[k] = im; } return iconCache[k]; };
+MAPN.forEach(o => { o.px = (o.x - MAP_MIN_X) / MAP_SIZE * MAP_PX; o.py = (o.y - MAP_MIN_Y) / MAP_SIZE * MAP_PX; });
+const MAP_BY_ID = {}; MAPN.forEach(o => MAP_BY_ID[o.id] = o);
+const SATS = {}; MAPN.forEach(o => { if (o.k === 'sat') (SATS[o.core] ||= []).push(o); });
+const MAP_ITEMS = [...new Set(MAPN.filter(o => o.k !== 'core').map(o => o.item))];
+let MF = Object.assign({ items: MAP_ITEMS.filter(i => i !== 'Water'), pur: ['Impure', 'Normal', 'Pure'], used: 'all' }, JSON.parse(localStorage.getItem('fp.mapf') || '{}'));
+const saveMF = () => localStorage.setItem('fp.mapf', JSON.stringify(MF));
+let MV = JSON.parse(localStorage.getItem('fp.mapv') || 'null');
+let mapMode = false, mapSel = null, mapHover = null, mdrag = null;
+
+function usedMap() { const m = {}; S.nodes.forEach(n => { if (n.mapNode) m[n.mapNode] = n.id; }); return m; }
+function mapVisible(o, used) {
+  if (o.k === 'core') { const sats = SATS[o.id] || []; return MF.items.includes(o.item) && sats.some(s => mapVisible(s, used)); }
+  if (!MF.items.includes(o.item) || !MF.pur.includes(o.p)) return false;
+  if (MF.used === 'free' && used[o.id]) return false;
+  if (MF.used === 'used' && !used[o.id]) return false;
+  return true;
+}
+function mapFit() {
+  const r = mapEl.getBoundingClientRect();
+  const z = Math.min(r.width, r.height) / MAP_PX * 1.05;
+  MV = { z, x: (r.width - MAP_PX * z) / 2, y: (r.height - MAP_PX * z) / 2 };
+}
+function drawMap() {
+  if (!mapMode) return;
+  const r = mapEl.getBoundingClientRect(); const dpr = devicePixelRatio || 1;
+  if (mcv.width !== Math.round(r.width * dpr) || mcv.height !== Math.round(r.height * dpr)) { mcv.width = Math.round(r.width * dpr); mcv.height = Math.round(r.height * dpr); }
+  if (!MV) mapFit();
+  const c = mctx; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.fillStyle = '#3b5a66'; c.fillRect(0, 0, r.width, r.height);
+  c.imageSmoothingQuality = 'high';
+  if (mapReady) c.drawImage(mapImg, MV.x, MV.y, MAP_PX * MV.z, MAP_PX * MV.z);
+  const used = usedMap();
+  const rad = Math.max(7, Math.min(15, 5 + MV.z * 14));
+  const list = MAPN.filter(o => mapVisible(o, used));
+  // well cores: dashed rings joining satellites
+  for (const o of list) if (o.k === 'core') {
+    const sx = MV.x + o.px * MV.z, sy = MV.y + o.py * MV.z;
+    let R = 0; (SATS[o.id] || []).forEach(s => R = Math.max(R, Math.hypot(s.px - o.px, s.py - o.py) * MV.z));
+    c.save(); c.setLineDash([4, 4]); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.5;
+    c.beginPath(); c.arc(sx, sy, R + rad + 2, 0, Math.PI * 2); c.stroke(); c.restore();
+    c.fillStyle = 'rgba(20,20,20,.85)'; c.beginPath(); c.arc(sx, sy, rad * 0.55, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke();
+  }
+  for (const o of list) {
+    if (o.k === 'core') continue;
+    const sx = MV.x + o.px * MV.z, sy = MV.y + o.py * MV.z;
+    if (sx < -30 || sy < -30 || sx > r.width + 30 || sy > r.height + 30) continue;
+    const rr = o.k === 'sat' ? rad * 0.8 : rad;
+    const isUsed = !!used[o.id], isSel = mapSel === o.id || (mapSel && MAP_BY_ID[mapSel]?.k === 'core' && o.core === mapSel), isHov = mapHover === o.id;
+    c.beginPath(); c.arc(sx, sy, rr + 3, 0, Math.PI * 2);
+    c.fillStyle = PUR_COL[o.p]; c.fill();
+    c.beginPath(); c.arc(sx, sy, rr, 0, Math.PI * 2);
+    c.fillStyle = isUsed ? '#ffd2a6' : '#ece7dc'; c.fill();
+    const im = iconImg(o.item);
+    if (im.complete && im.naturalWidth) c.drawImage(im, sx - rr * 0.8, sy - rr * 0.8, rr * 1.6, rr * 1.6);
+    if (isUsed) { c.lineWidth = 2.5; c.strokeStyle = '#fa9549'; c.beginPath(); c.arc(sx, sy, rr + 6, 0, Math.PI * 2); c.stroke(); }
+    if (isSel || isHov) { c.lineWidth = 2; c.strokeStyle = '#fff'; c.beginPath(); c.arc(sx, sy, rr + (isUsed ? 9 : 6), 0, Math.PI * 2); c.stroke(); }
+  }
+  $('#mapZoom').textContent = Math.round(MV.z / (Math.min(mapEl.clientWidth, mapEl.clientHeight) / MAP_PX) * 100) + ' %';
+  if (mapSel) placePop();
+}
+function mapHit(cx, cy) {
+  const r = mcv.getBoundingClientRect(); const x = cx - r.left, y = cy - r.top;
+  const used = usedMap(); const rad = Math.max(7, Math.min(15, 5 + MV.z * 14));
+  let best = null, bd = Infinity;
+  for (const o of MAPN) {
+    if (!mapVisible(o, used)) continue;
+    const d = Math.hypot(MV.x + o.px * MV.z - x, MV.y + o.py * MV.z - y);
+    const lim = (o.k === 'core' ? rad * 0.6 : o.k === 'sat' ? rad * 0.8 : rad) + 4;
+    if (d < lim && d < bd) { bd = d; best = o; }
+  }
+  return best;
+}
+function extractorRecipe(o) {
+  if (o.k === 'geyser') return 'Geothermal Generator';
+  if (o.k === 'sat') return { 'Water': 'Well Water', 'Crude Oil': 'Oil Well', 'Nitrogen Gas': 'Nitrogen Gas' }[o.item];
+  return o.item === 'Crude Oil' ? 'Crude Oil' : o.item;
+}
+function capacityHTML(o) {
+  const f = PUR_F[o.p];
+  if (o.k === 'geyser') return `<div class="kv"><span class="k">${t('power')}</span><span class="v ok">+${fmtMW(200 * f)}</span></div>`;
+  if (o.k === 'sat') return `<div class="kv"><span class="k">${t('mapRate')}</span><span class="v">${fmt(60 * f)}<small>${t('perMin')}</small> → ${fmt(150 * f)}<small>${t('perMin')}</small> (250 %)</span></div>`;
+  if (o.item === 'Crude Oil') return `<div class="kv"><span class="k">${tn('Oil Extractor')}</span><span class="v">${fmt(120 * f)}<small>${t('perMin')}</small> → ${fmt(300 * f)}<small>${t('perMin')}</small> (250 %)</span></div>`;
+  return [['Miner Mk.1', 60], ['Miner Mk.2', 120], ['Miner Mk.3', 240]].map(([m, b]) => { const v = Math.min(b * f * 2.5, 1200); return `<div class="kv"><span class="k">${tn(m)}</span><span class="v">${fmt(b * f)}<small>${t('perMin')}</small> → ${fmt(v)}<small>${t('perMin')}</small></span></div>`; }).join('') + `<div class="kv"><span class="k muted" style="font-size:12px">${t('mapOcNote')}</span></div>`;
+}
+function openPop(o) {
+  mapSel = o.id; const used = usedMap();
+  const kind = { node: t('mapNode'), geyser: t('mapGeyser'), sat: t('mapSat'), core: t('mapWell') }[o.k];
+  let body, actions;
+  if (o.k === 'core') {
+    const sats = SATS[o.id] || [];
+    const cnt = { Impure: 0, Normal: 0, Pure: 0 }; let tot = 0; sats.forEach(s => { cnt[s.p]++; tot += 60 * PUR_F[s.p]; });
+    const free = sats.filter(s => !used[s.id]);
+    body = `<div class="kv"><span class="k">${t('mapSats')}</span><span class="v">${sats.length}</span></div>
+      <div class="kv"><span class="k">${t('purity')}</span><span class="v pdots">${['Impure', 'Normal', 'Pure'].filter(p => cnt[p]).map(p => `<i style="color:${PUR_COL[p]}">● ${cnt[p]}</i>`).join('')}</span></div>
+      <div class="kv"><span class="k">${t('mapRate')}</span><span class="v">${fmt(tot)}<small>${t('perMin')}</small> → ${fmt(tot * 2.5)}<small>${t('perMin')}</small> (250 %)</span></div>`;
+    actions = free.length ? `<button class="btn primary" data-mp="addAll"><img src="ui/add.png" alt="">${t('mapAddWell')} (${free.length})</button>` : `<button class="btn" data-mp="goto">${t('mapGoto')}</button>`;
+  } else {
+    body = `<div class="kv"><span class="k">${t('purity')}</span><span class="v" style="color:${PUR_COL[o.p]};font-weight:600">${tn(o.p)}</span></div>${capacityHTML(o)}`;
+    actions = used[o.id] ? `<button class="btn" data-mp="goto">${t('mapGoto')}</button><button class="btn danger" data-mp="unlink">${t('mapUnlink')}</button>` : `<button class="btn primary" data-mp="add"><img src="ui/add.png" alt="">${t('mapAdd')}</button>`;
+  }
+  mpop.innerHTML = `<button class="xbtn x" data-mp="close" aria-label="${t('close')}">✕</button>
+    <div class="ph">${img(mapIconName(o.item))}<div><div class="nm">${esc(tn(o.item))}${used[o.id] || (o.k === 'core' && (SATS[o.id] || []).some(s => used[s.id])) ? `<span class="used-tag">${t('mapUsed')}</span>` : ''}</div><div class="sb">${kind} · X ${fmt(o.x / 100)} m · Y ${fmt(o.y / 100)} m</div></div></div>
+    <div class="pb">${body}<div class="btns">${actions}</div></div>`;
+  mpop.hidden = false; drawMap();
+}
+function placePop() {
+  const o = MAP_BY_ID[mapSel]; if (!o || mpop.hidden) return;
+  const W2 = mapEl.clientWidth, H2 = mapEl.clientHeight;
+  let x = MV.x + o.px * MV.z + 22, y = MV.y + o.py * MV.z - 30;
+  const pw = mpop.offsetWidth, ph = mpop.offsetHeight;
+  if (x + pw > W2 - 10) x = MV.x + o.px * MV.z - pw - 22;
+  x = Math.max(10, x); y = Math.max(10, Math.min(y, H2 - ph - 10));
+  mpop.style.left = x + 'px'; mpop.style.top = y + 'px';
+}
+function closePop() { mapSel = null; mpop.hidden = true; drawMap(); }
+function addFromMap(list) {
+  if (!list.length) return;
+  commit();
+  const r = canvas.getBoundingClientRect();
+  let cx = ((r.width || 800) / 2 - S.view.x) / S.view.z - W / 2, cy = ((r.height || 600) / 2 - S.view.y) / S.view.z - 60;
+  const added = [];
+  list.forEach((o, i) => {
+    const rn = extractorRecipe(o); const rec = RECIPES[rn]; if (!rec) return;
+    const n = makeRecipeNode(rn, Math.round(cx / 20) * 20, Math.round((cy + i * 120) / 20) * 20, { mapNode: o.id });
+    const mm = MULTI[rec.Machine];
+    if (mm && mm.Capacities && mm.Capacities.some(c => c.Name === o.p)) n.purity = o.p;
+    if (mm && mm.Machines) n.variant = PL.miner || n.variant;
+    S.nodes.push(n); added.push(n.id);
+  });
+  sel = new Set(added); selEdge = null; render();
+  toast(`${added.length} × ${tn(list[0].item)} ${t('mapAdded')}`);
+}
+mpop.addEventListener('click', e => {
+  const b = e.target.closest('[data-mp]'); if (!b) return;
+  const o = MAP_BY_ID[mapSel]; if (!o) return;
+  const a = b.dataset.mp; const used = usedMap();
+  if (a === 'close') closePop();
+  else if (a === 'add') { addFromMap([o]); openPop(o); }
+  else if (a === 'addAll') { addFromMap((SATS[o.id] || []).filter(s => !used[s.id])); openPop(o); }
+  else if (a === 'unlink') { const id = used[o.id]; commit(); const n = byId(id); if (n) delete n.mapNode; render(); openPop(o); }
+  else if (a === 'goto') {
+    const ids = o.k === 'core' ? (SATS[o.id] || []).map(s => used[s.id]).filter(Boolean) : [used[o.id]];
+    setView('factory'); sel = new Set(ids); selEdge = null;
+    const n = byId(ids[0]); if (n) { const r = canvas.getBoundingClientRect(); S.view.x = r.width / 2 - (n.x + W / 2) * S.view.z; S.view.y = r.height / 2 - (n.y + 60) * S.view.z; }
+    render();
+  }
+});
+mcv.addEventListener('pointerdown', e => { mdrag = { sx: e.clientX, sy: e.clientY, x: MV.x, y: MV.y, moved: false }; mcv.setPointerCapture(e.pointerId); });
+mcv.addEventListener('pointermove', e => {
+  if (mdrag) {
+    const dx = e.clientX - mdrag.sx, dy = e.clientY - mdrag.sy;
+    if (!mdrag.moved && Math.hypot(dx, dy) < 4) return;
+    mdrag.moved = true; mcv.classList.add('drag'); MV.x = mdrag.x + dx; MV.y = mdrag.y + dy; drawMap(); return;
+  }
+  const h = mapHit(e.clientX, e.clientY); const id = h ? h.id : null;
+  mcv.classList.toggle('hover', !!h);
+  if (id !== mapHover) { mapHover = id; drawMap(); }
+});
+mcv.addEventListener('pointerup', e => {
+  const d = mdrag; mdrag = null; mcv.classList.remove('drag');
+  if (d && d.moved) { localStorage.setItem('fp.mapv', JSON.stringify(MV)); return; }
+  const h = mapHit(e.clientX, e.clientY);
+  if (h) openPop(h); else closePop();
+});
+mcv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const zoomish = e.ctrlKey || (e.deltaMode === 1) || (e.deltaX === 0 && Number.isInteger(e.deltaY) && Math.abs(e.deltaY) >= 50);
+  if (zoomish) {
+    const r = mcv.getBoundingClientRect(); const cx = e.clientX - r.left, cy = e.clientY - r.top;
+    const base = Math.min(r.width, r.height) / MAP_PX;
+    const z = Math.min(base * 24, Math.max(base * 0.6, MV.z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))));
+    MV.x = cx - (cx - MV.x) * z / MV.z; MV.y = cy - (cy - MV.y) * z / MV.z; MV.z = z;
+  } else { MV.x -= e.deltaX; MV.y -= e.deltaY; }
+  drawMap(); localStorage.setItem('fp.mapv', JSON.stringify(MV));
+}, { passive: false });
+mcv.addEventListener('dblclick', e => {
+  const r = mcv.getBoundingClientRect(); const cx = e.clientX - r.left, cy = e.clientY - r.top; const z = MV.z * 2;
+  MV.x = cx - (cx - MV.x) * 2; MV.y = cy - (cy - MV.y) * 2; MV.z = z; drawMap();
+});
+
+function renderMapFilters() {
+  const used = usedMap();
+  const counts = {}; MAPN.forEach(o => { if (o.k === 'core') return; const c = counts[o.item] ||= { n: 0, u: 0 }; c.n++; if (used[o.id]) c.u++; });
+  const order = ['Iron Ore', 'Copper Ore', 'Limestone', 'Coal', 'Caterium Ore', 'Raw Quartz', 'Sulfur', 'Bauxite', 'Uranium', 'SAM', 'Crude Oil', 'Nitrogen Gas', 'Water', 'Geyser'];
+  const items = [...MAP_ITEMS].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  $('#mapFilters').innerHTML = `<div class="ptitle">${t('mapTitle')}</div>
+    <div class="sec"><h3>${t('purity')}</h3><div class="chips">${['Impure', 'Normal', 'Pure'].map(p => `<button class="chip pur-${purCls(p)}${MF.pur.includes(p) ? ' on' : ''}" data-mf-pur="${p}">${tn(p)}</button>`).join('')}</div></div>
+    <div class="sec"><h3>${t('mapShow')}</h3><div class="chips">${[['all', 'mapAll'], ['free', 'mapFree'], ['used', 'mapUsedOnly']].map(([k, l]) => `<button class="chip${MF.used === k ? ' on' : ''}" data-mf-used="${k}">${t(l)}</button>`).join('')}</div></div>
+    <div class="sec"><h3>${t('resources')}<span class="count"><button class="chip" data-mf-all="1" style="height:22px">${t('all')}</button> <button class="chip" data-mf-all="0" style="height:22px">${t('noneBtn')}</button></span></h3>
+    ${items.map(it => `<label class="fres"><input type="checkbox" data-mf-item="${esc(it)}"${MF.items.includes(it) ? ' checked' : ''}>${img(mapIconName(it))}<span class="k">${esc(tn(it))}</span><span class="v">${counts[it].u ? `<b style="color:var(--orange)">${counts[it].u}</b> / ` : ''}${counts[it].n}</span></label>`).join('')}</div>
+    <div class="sec"><p class="muted" style="margin:0;font-size:12px">${t('mapHelp')}</p></div>`;
+}
+$('#mapFilters').addEventListener('change', e => {
+  const it = e.target.dataset.mfItem; if (!it) return;
+  MF.items = e.target.checked ? [...new Set([...MF.items, it])] : MF.items.filter(x => x !== it); saveMF(); closePop();
+});
+$('#mapFilters').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.mfPur) { const p = b.dataset.mfPur; MF.pur = MF.pur.includes(p) ? MF.pur.filter(x => x !== p) : [...MF.pur, p]; }
+  else if (b.dataset.mfUsed) MF.used = b.dataset.mfUsed;
+  else if (b.dataset.mfAll) MF.items = b.dataset.mfAll === '1' ? [...MAP_ITEMS] : [];
+  else return;
+  saveMF(); renderMapFilters(); closePop();
+});
+function setView(v) {
+  mapMode = v === 'map';
+  $$('.tb.view').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  canvas.hidden = mapMode; $('#summary').hidden = mapMode;
+  mapEl.hidden = !mapMode; $('#mapFilters').hidden = !mapMode;
+  $$('[data-act=add],[data-act=undo],[data-act=redo],[data-act=round],[data-act=fit],[data-act=snap]').forEach(b => b.style.visibility = mapMode ? 'hidden' : '');
+  closePalette();
+  if (mapMode) {
+    $('#inspector').hidden = true;
+    if (!mapImg.src) { mapImg.onload = () => { mapReady = true; drawMap(); }; mapImg.src = 'map/map.jpg'; }
+    renderMapFilters(); requestAnimationFrame(drawMap);
+  } else { mpop.hidden = true; mapSel = null; render(); }
+  localStorage.setItem('fp.view', v);
+}
+window.addEventListener('resize', () => mapMode && drawMap());
+
+/* =====================================================================
    TOOLBAR / MISC
    ===================================================================== */
 let toastT;
@@ -1124,7 +1371,8 @@ document.addEventListener('pointerover', e => {
 $('#topbar').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
-  if (a === 'planner') openPlanner();
+  if (a === 'view') setView(b.dataset.view);
+  else if (a === 'planner') openPlanner();
   else if (a === 'add') { const r = canvas.getBoundingClientRect(); openPalette(r.left + r.width / 2 - 210, r.top + 80); }
   else if (a === 'undo') undo();
   else if (a === 'redo') redo();
@@ -1138,7 +1386,7 @@ $('#topbar').addEventListener('click', e => {
   }
   else if (a === 'import') $('#fileInput').click();
   else if (a === 'help') openHelp();
-  else if (a === 'lang') { lang = lang === 'fr' ? 'en' : 'fr'; localStorage.setItem('fp.lang', lang); setFormatters(); applyLang(); render(); }
+  else if (a === 'lang') { lang = lang === 'fr' ? 'en' : 'fr'; localStorage.setItem('fp.lang', lang); setFormatters(); applyLang(); render(); if (mapMode) { renderMapFilters(); if (mapSel) openPop(MAP_BY_ID[mapSel]); } }
 });
 $('#fileInput').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
@@ -1158,5 +1406,6 @@ window.addEventListener('resize', applyView);
 
 applyLang();
 render();
-window.__fp = { S, computePlan, buildFromPlan, PL, F: () => F };
+if (localStorage.getItem('fp.view') === 'map') setView('map');
+window.__fp = { S, computePlan, buildFromPlan, PL, F: () => F, openPop: id => openPop(MAP_BY_ID[id]) };
 })();

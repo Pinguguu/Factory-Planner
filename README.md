@@ -24,6 +24,11 @@ Puis ouvre <http://localhost:8765>.
 - **Bilan en direct** :
   - Énergie, ressources brutes, production finale, points de sink, machines et coût de construction.
   - Pénuries propagées le long de la chaîne, surplus bloqués, palier de convoyeur ou de tuyau conseillé.
+- **Carte des ressources** :
+  - Les 625 filons, puits et geysers sur la carte du jeu, avec la pureté en couleur (rouge, jaune, vert).
+  - Filtres par ressource, par pureté et par état (libres ou déjà utilisés).
+  - Un clic ajoute la foreuse ou l'extracteur à l'usine avec la bonne pureté. Les filons utilisés sont entourés d'orange.
+  - Bouton « Voir sur la carte » sur chaque extracteur relié à un filon.
 - Sauvegarde automatique (localStorage), export et import `.json`.
 
 ## Raccourcis
@@ -38,13 +43,17 @@ Puis ouvre <http://localhost:8765>.
 | R | Arrondir la sélection |
 | P | Planificateur |
 | G | Magnétisme de grille |
+| M | Basculer Usine / Carte |
 
 ## Structure
 
 - `index.html`, `style.css`, `app.js` : l'application.
 - `data.js` : recettes, machines et objets du jeu, avec les noms en français et en anglais.
 - `icons/`, `ui/` : icônes du jeu et de l'interface.
+- `map/` : image de la carte et position des filons.
 
 ## Crédits
 
 Satisfactory, ses données de jeu et ses icônes sont la propriété de Coffee Stain Studios. Ils sont utilisés ici avec autorisation.
+
+L'image de la carte et la position des filons proviennent de [Satisfactory Map Renderer](https://github.com/Tunefish92/SatisfactoryMapRenderer) (Tunefish, licence MIT, voir `map/LICENSE-map-data.txt`).

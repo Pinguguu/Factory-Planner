@@ -12,6 +12,10 @@
 <body>
 <header id="topbar">
   <div class="brand"><img class="brand-mark" src="logo.png" alt=""><span class="brand-name">FACTORY<b>PLANNER</b></span></div>
+  <div class="tb-group views">
+    <button class="tb view on" data-act="view" data-view="factory"><img src="ui/machine.png" alt=""><span data-t="vFactory"></span></button>
+    <button class="tb view" data-act="view" data-view="map"><img src="ui/waypoints.png" alt=""><span data-t="vMap"></span></button>
+  </div>
   <div class="tb-group">
     <button class="tb primary" data-act="planner" data-tip="planner"><img src="ui/numbers.png" alt=""><span data-t="planner"></span></button>
     <button class="tb" data-act="add" data-tip="addTip"><img src="ui/add.png" alt=""><span data-t="add"></span></button>
@@ -46,6 +50,12 @@
     <div id="zoomInfo"></div>
   </section>
   <aside id="inspector" class="panel" hidden></aside>
+  <aside id="mapFilters" class="panel" hidden></aside>
+  <section id="mapView" hidden>
+    <canvas id="mapCv"></canvas>
+    <div id="mapPop" hidden></div>
+    <div id="mapZoom"></div>
+  </section>
 </main>
 
 <div id="palette" hidden>
@@ -58,6 +68,7 @@
 <div id="toast" hidden></div>
 
 <script src="data.js"></script>
+<script src="map/nodes.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
