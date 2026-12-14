@@ -15,7 +15,7 @@ img{user-select:none;-webkit-user-drag:none}
 /* ---------- top bar ---------- */
 #topbar{height:52px;display:flex;align-items:center;gap:14px;padding:0 12px;background:linear-gradient(#262626,#1e1e1e);border-bottom:2px solid var(--orange)}
 .brand{display:flex;align-items:center;gap:10px;margin-right:8px}
-.brand-mark{width:26px;height:26px;background:var(--orange);clip-path:polygon(0 0,70% 0,100% 30%,100% 100%,30% 100%,0 70%)}
+.brand-mark{width:36px;height:36px;display:block}
 .brand-name{font:600 20px/1 var(--head);letter-spacing:.08em;color:#fff}
 .brand-name b{color:var(--orange);font-weight:700}
 .tb-group{display:flex;gap:4px;padding-left:12px;border-left:1px solid var(--line)}
