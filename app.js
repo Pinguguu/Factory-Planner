@@ -472,7 +472,7 @@ function renderInspector() {
     const p = nodePower(n);
     box.innerHTML = `<div class="ptitle">${img(mi.machName)}<div>${esc(tn(r.Name))}<small>${esc(tn(mi.machName))}${r.Alternate ? ' · ' + t('alt') : ''}</small></div></div>
       <div class="sec">
-        <div class="field"><label>${t('recipe')}</label><select class="sel" data-f="recipe">${sibl.map(x => `<option value="${esc(x.Name)}"${x.Name === r.Name ? ' selected' : ''}>${x.Alternate ? '★ ' : ''}${esc(tn(x.Name))} — ${esc(tn(x.Machine))}</option>`).join('')}</select></div>
+        <div class="field"><label>${t('recipe')}</label><select class="fsel" data-f="recipe">${sibl.map(x => `<option value="${esc(x.Name)}"${x.Name === r.Name ? ' selected' : ''}>${x.Alternate ? '★ ' : ''}${esc(tn(x.Name))} — ${esc(tn(x.Machine))}</option>`).join('')}</select></div>
         <div class="row2"><div class="field"><label>${t('count')}</label><input class="inp" type="number" min="0" step="any" data-f="count" value="${+n.count.toFixed(4)}"></div>
         <div class="field"><label>${t('clock')}</label><input class="inp" type="number" min="1" max="250" step="any" data-f="clock" value="${+(n.clock * 100).toFixed(4)}"></div></div>
         <div class="field"><input class="rng" type="range" min="1" max="250" step="1" data-f="clockR" value="${n.clock * 100}"></div>
