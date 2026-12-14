@@ -19,7 +19,7 @@ const UI = {
     vFactory: 'Usine', vMap: 'Carte', mapTitle: 'Carte des ressources', mapShow: 'Afficher', mapAll: 'Tous', mapFree: 'Libres', mapUsedOnly: 'Utilisés',
     mapNode: 'Filon', mapGeyser: 'Geyser', mapSat: 'Puits de ressource', mapWell: 'Gisement de puits', mapSats: 'Puits', mapRate: 'Débit',
     mapAdd: 'Ajouter à l’usine', mapAddWell: 'Ajouter les puits', mapGoto: 'Voir dans l’usine', mapUnlink: 'Délier', mapUsed: 'UTILISÉ', mapAdded: 'ajouté(s) à l’usine',
-    mapShowOn: 'Voir sur la carte', mapNoData: 'Les données des filons n’ont pas pu être chargées. Recharge la page sans cache (Cmd + Maj + R).', mapOcNote: 'à 250 % (plafonné par le convoyeur Mk.6)',
+    balLimit: 'Calé sur', balNothing: 'Aucune connexion pour caler cette machine.', balSrc: 'sources augmentées', mapShowOn: 'Voir sur la carte', mapNoData: 'Les données des filons n’ont pas pu être chargées. Recharge la page sans cache (Cmd + Maj + R).', mapOcNote: 'à 250 % (plafonné par le convoyeur Mk.6)',
     mapHelp: 'Clique un filon pour l’ajouter à ton usine avec sa pureté. Les filons déjà utilisés sont entourés d’orange. Glisser pour déplacer, molette ou pincer pour zoomer, double-clic pour zoomer, M pour changer de vue.',
     problems: 'Problèmes', cascade: 'machine(s) ralentie(s) en aval', noProblem: 'Aucun problème détecté', starved: 'Manque', missing: 'manque', surplusBlocked: 'Surplus bloqué',
     overBelt: 'Débit au-delà du convoyeur Mk.6', overPipe: 'Débit au-delà du tuyau Mk.2',
@@ -60,7 +60,7 @@ const UI = {
     vFactory: 'Factory', vMap: 'Map', mapTitle: 'Resource map', mapShow: 'Show', mapAll: 'All', mapFree: 'Free', mapUsedOnly: 'Used',
     mapNode: 'Node', mapGeyser: 'Geyser', mapSat: 'Resource well', mapWell: 'Well site', mapSats: 'Wells', mapRate: 'Rate',
     mapAdd: 'Add to factory', mapAddWell: 'Add the wells', mapGoto: 'Show in factory', mapUnlink: 'Unlink', mapUsed: 'USED', mapAdded: 'added to the factory',
-    mapShowOn: 'Show on map', mapNoData: 'Node data could not be loaded. Reload the page without cache (Cmd + Shift + R).', mapOcNote: 'at 250% (capped by Mk.6 belt)',
+    balLimit: 'Matched to', balNothing: 'No connection to match this machine to.', balSrc: 'sources raised', mapShowOn: 'Show on map', mapNoData: 'Node data could not be loaded. Reload the page without cache (Cmd + Shift + R).', mapOcNote: 'at 250% (capped by Mk.6 belt)',
     mapHelp: 'Click a node to add it to your factory with its purity. Nodes already in use are ringed in orange. Drag to pan, wheel or pinch to zoom, double-click to zoom in, M to switch view.',
     problems: 'Problems', cascade: 'machine(s) slowed down downstream', noProblem: 'No problem detected', starved: 'Shortage', missing: 'missing', surplusBlocked: 'Backed-up surplus',
     overBelt: 'Flow exceeds Mk.6 belt', overPipe: 'Flow exceeds Mk.2 pipe',
@@ -570,29 +570,47 @@ function roundNode(n) {
 function roundSel() { const ids = sel.size ? [...sel] : S.nodes.map(n => n.id); commit(); ids.forEach(id => roundNode(byId(id))); render(); }
 function balance(n, mode) {
   if (n.type !== 'recipe') return;
-  const R = F.nodeR[n.id]; const k = n.count;
-  let factor = null;
+  // per-machine rates, so it also works when the count is 0
+  const unit = nodeRates({ ...n, count: 1 });
+  const uniq = arr => [...new Set(arr)];
+  let count = null, limit = null;
+  const srcRaise = [];
   if (mode === 'down') {
-    for (const o of R.outs) {
-      const P = F.ports[n.id + '>' + o.item]; if (!P.conn || o.rate <= 0) continue;
-      // demand of connected consumers that is not covered by other suppliers
-      let demand = 0, others = 0; const seen = new Set();
-      S.edges.filter(e => e.from === n.id && e.item === o.item).forEach(e => { const C = F.ports[e.to + '<' + e.item]; if (!C.sink) demand += C.base; else if (byId(e.to).target) demand += +byId(e.to).target; });
-      S.edges.filter(e => e.item === o.item && e.from !== n.id && S.edges.some(x => x.from === n.id && x.to === e.to && x.item === o.item)).forEach(e => { if (seen.has(e.from)) return; seen.add(e.from); others += F.ports[e.from + '>' + e.item].flow; });
-      const need = Math.max(0, demand - others);
-      const f = need / o.rate; factor = factor == null ? f : Math.max(factor, f);
+    for (const o of unit.outs) {
+      if (o.rate <= 0) continue;
+      const cons = uniq(S.edges.filter(e => e.from === n.id && e.item === o.item).map(e => e.to));
+      if (!cons.length) continue;
+      let demand = 0;
+      cons.forEach(id => { const c = byId(id); const C = F.ports[id + '<' + o.item]; if (c.type === 'sink') demand += +c.target || 0; else demand += C.base; });
+      const others = uniq(S.edges.filter(e => e.item === o.item && e.from !== n.id && cons.includes(e.to)).map(e => e.from))
+        .reduce((a, id) => a + F.ports[id + '>' + o.item].flow, 0);
+      const c = Math.max(0, demand - others) / o.rate;
+      if (count == null || c > count) { count = c; limit = { item: o.item, v: Math.max(0, demand - others) }; }
     }
   } else {
-    for (const i of R.ins) {
-      const P = F.ports[n.id + '<' + i.item]; if (!P.conn || i.rate <= 0) continue;
-      let supply = 0, otherDemand = 0; const seenF = new Set(), seenT = new Set();
-      S.edges.filter(e => e.to === n.id && e.item === i.item).forEach(e => { if (seenF.has(e.from)) return; seenF.add(e.from); supply += F.ports[e.from + '>' + e.item].flow; });
-      S.edges.filter(e => e.item === i.item && seenF.has(e.from) && e.to !== n.id).forEach(e => { if (seenT.has(e.to)) return; seenT.add(e.to); const C = F.ports[e.to + '<' + e.item]; if (!C.sink) otherDemand += C.base; });
-      const f = Math.max(0, supply - otherDemand) / i.rate; factor = factor == null ? f : Math.min(factor, f);
+    for (const i of unit.ins) {
+      if (i.rate <= 0) continue;
+      const sups = uniq(S.edges.filter(e => e.to === n.id && e.item === i.item).map(e => e.from));
+      if (!sups.length) continue;
+      const supply = sups.reduce((a, id) => a + F.ports[id + '>' + i.item].flow, 0);
+      const otherDemand = uniq(S.edges.filter(e => e.item === i.item && sups.includes(e.from) && e.to !== n.id).map(e => e.to))
+        .reduce((a, id) => { const C = F.ports[id + '<' + i.item]; return a + (C.sink ? 0 : C.base); }, 0);
+      const avail = Math.max(0, supply - otherDemand);
+      // inputs fed only by Source nodes are adjustable: raise the source instead of limiting on it
+      if (sups.every(id => byId(id).type === 'source')) { srcRaise.push({ i, sups, avail }); continue; }
+      const c = avail / i.rate;
+      if (count == null || c < count) { count = c; limit = { item: i.item, v: avail }; }
     }
   }
-  if (factor == null) return;
-  commit(); n.count = Math.max(0, k * factor); render();
+  if (count == null) { toast(t('balNothing')); return; }
+  commit();
+  n.count = Math.max(0, count);
+  for (const r of srcRaise) {
+    const need = r.i.rate * n.count - r.avail;
+    if (need > 1e-9) { const s = byId(r.sups[0]); s.rate = +((+s.rate || 0) + need).toFixed(4); }
+  }
+  render();
+  toast(`${t('balLimit')} ${tn(limit.item)} · ${fmt(limit.v)}${t('perMin')}${srcRaise.some(r => r.i.rate * n.count > r.avail + 1e-9) ? ' · ' + t('balSrc') : ''}`);
 }
 
 /* =====================================================================
