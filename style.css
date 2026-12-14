@@ -98,7 +98,6 @@ img{user-select:none;-webkit-user-drag:none}
 .node .rows{position:relative;padding:4px 0}
 .node .row{height:26px;display:flex;align-items:center;gap:6px;padding:0 12px;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .node .row img{width:20px;height:20px}
-.node .row .nmi{overflow:hidden;text-overflow:ellipsis;color:var(--muted);max-width:66px}
 .node .col{position:absolute;top:4px;width:50%}
 .node .col.in{left:0}
 .node .col.out{right:0}

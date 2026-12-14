@@ -311,7 +311,7 @@ function nodeHTML(n) {
   R.outs.forEach((p, i) => {
     const P = F.ports[n.id + '>' + p.item];
     const sur = P && P.conn && P.surplus > 1e-6;
-    outRows.push(`<div class="row">${n.type === 'source' ? `<span class="nmi">${esc(tn(p.item))}</span>` : ''}${rateHTML(P ? P.flow : p.rate)}${img(p.item)}</div>`);
+    outRows.push(`<div class="row">${rateHTML(P ? P.flow : p.rate)}${img(p.item)}</div>`);
     portsHtml.push(`<div class="port${isFluid(p.item) ? ' fluid' : ''}${P && P.conn ? ' on' : ''}${sur ? ' surplus' : ''}" data-port="${n.id}|out|${esc(p.item)}" style="left:${W - 1}px;top:${HEAD + 4 + i * ROW + ROW / 2}px"></div>`);
   });
   if (n.type === 'sink' && n.kind !== 'surplus' && false) {}
