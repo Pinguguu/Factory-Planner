@@ -19,7 +19,7 @@ const UI = {
     vFactory: 'Usine', vMap: 'Carte', mapTitle: 'Carte des ressources', mapShow: 'Afficher', mapAll: 'Tous', mapFree: 'Libres', mapUsedOnly: 'Utilisés',
     mapNode: 'Filon', mapGeyser: 'Geyser', mapSat: 'Puits de ressource', mapWell: 'Gisement de puits', mapSats: 'Puits', mapRate: 'Débit',
     mapAdd: 'Ajouter à l’usine', mapAddWell: 'Ajouter les puits', mapGoto: 'Voir dans l’usine', mapUnlink: 'Délier', mapUsed: 'UTILISÉ', mapAdded: 'ajouté(s) à l’usine',
-    mapShowOn: 'Voir sur la carte', mapOcNote: 'à 250 % (plafonné par le convoyeur Mk.6)',
+    mapShowOn: 'Voir sur la carte', mapNoData: 'Les données des filons n’ont pas pu être chargées. Recharge la page sans cache (Cmd + Maj + R).', mapOcNote: 'à 250 % (plafonné par le convoyeur Mk.6)',
     mapHelp: 'Clique un filon pour l’ajouter à ton usine avec sa pureté. Les filons déjà utilisés sont entourés d’orange. Glisser pour déplacer, molette ou pincer pour zoomer, double-clic pour zoomer, M pour changer de vue.',
     problems: 'Problèmes', cascade: 'machine(s) ralentie(s) en aval', noProblem: 'Aucun problème détecté', starved: 'Manque', missing: 'manque', surplusBlocked: 'Surplus bloqué',
     overBelt: 'Débit au-delà du convoyeur Mk.6', overPipe: 'Débit au-delà du tuyau Mk.2',
@@ -60,7 +60,7 @@ const UI = {
     vFactory: 'Factory', vMap: 'Map', mapTitle: 'Resource map', mapShow: 'Show', mapAll: 'All', mapFree: 'Free', mapUsedOnly: 'Used',
     mapNode: 'Node', mapGeyser: 'Geyser', mapSat: 'Resource well', mapWell: 'Well site', mapSats: 'Wells', mapRate: 'Rate',
     mapAdd: 'Add to factory', mapAddWell: 'Add the wells', mapGoto: 'Show in factory', mapUnlink: 'Unlink', mapUsed: 'USED', mapAdded: 'added to the factory',
-    mapShowOn: 'Show on map', mapOcNote: 'at 250% (capped by Mk.6 belt)',
+    mapShowOn: 'Show on map', mapNoData: 'Node data could not be loaded. Reload the page without cache (Cmd + Shift + R).', mapOcNote: 'at 250% (capped by Mk.6 belt)',
     mapHelp: 'Click a node to add it to your factory with its purity. Nodes already in use are ringed in orange. Drag to pan, wheel or pinch to zoom, double-click to zoom in, M to switch view.',
     problems: 'Problems', cascade: 'machine(s) slowed down downstream', noProblem: 'No problem detected', starved: 'Shortage', missing: 'missing', surplusBlocked: 'Backed-up surplus',
     overBelt: 'Flow exceeds Mk.6 belt', overPipe: 'Flow exceeds Mk.2 pipe',
@@ -1327,6 +1327,7 @@ function renderMapFilters() {
     <div class="sec"><h3>${t('mapShow')}</h3><div class="chips">${[['all', 'mapAll'], ['free', 'mapFree'], ['used', 'mapUsedOnly']].map(([k, l]) => `<button class="chip${MF.used === k ? ' on' : ''}" data-mf-used="${k}">${t(l)}</button>`).join('')}</div></div>
     <div class="sec"><h3>${t('resources')}<span class="count"><button class="chip" data-mf-all="1" style="height:22px">${t('all')}</button> <button class="chip" data-mf-all="0" style="height:22px">${t('noneBtn')}</button></span></h3>
     ${items.map(it => `<label class="fres"><input type="checkbox" data-mf-item="${esc(it)}"${MF.items.includes(it) ? ' checked' : ''}>${img(mapIconName(it))}<span class="k">${esc(tn(it))}</span><span class="v">${counts[it].u ? `<b style="color:var(--orange)">${counts[it].u}</b> / ` : ''}${counts[it].n}</span></label>`).join('')}</div>
+    ${MAPN.length ? '' : `<div class="sec"><div class="alert">${esc(t('mapNoData'))}</div></div>`}
     <div class="sec"><p class="muted" style="margin:0;font-size:12px">${t('mapHelp')}</p></div>`;
 }
 $('#mapFilters').addEventListener('change', e => {

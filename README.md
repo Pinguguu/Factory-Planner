@@ -48,9 +48,9 @@ Puis ouvre <http://localhost:8765>.
 ## Structure
 
 - `index.html`, `style.css`, `app.js` : l'application.
-- `data.js` : recettes, machines et objets du jeu, avec les noms en français et en anglais.
+- `data.js` : recettes, machines et objets du jeu (noms en français et en anglais) et position des filons.
 - `icons/`, `ui/` : icônes du jeu et de l'interface.
-- `map/` : image de la carte et position des filons.
+- `map/` : image de la carte.
 
 ## Crédits
 
