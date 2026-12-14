@@ -246,3 +246,15 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid var(--l
 .pdots{display:inline-flex;gap:6px}
 .pdots i{font-style:normal}
 .used-tag{font:700 10px var(--head);letter-spacing:.08em;padding:1px 6px;border-radius:2px;background:var(--orange);color:#1a1a1a;margin-left:6px;vertical-align:2px}
+
+/* split editor */
+.split-head{display:grid;grid-template-columns:1fr 70px 46px 64px;gap:6px;font:600 11px var(--head);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:4px}
+.split-head span:first-child{grid-column:span 2}
+.split-row{display:grid;grid-template-columns:1fr 70px 46px 64px;gap:6px;align-items:center;font-size:13px;padding:3px 0}
+.split-row .k{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.split-row .bar{height:6px;background:var(--bg2);border:1px solid var(--line);border-radius:2px;overflow:hidden}
+.split-row .bar i{display:block;height:100%;background:var(--orange)}
+.split-row .v{text-align:right;font-variant-numeric:tabular-nums}
+.inp.sm{height:26px;padding:0 6px;font-size:12px}
+.sec h3 img{width:18px;height:18px}
+.elab .lim{fill:var(--orange)}

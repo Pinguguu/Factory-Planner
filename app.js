@@ -19,7 +19,7 @@ const UI = {
     vFactory: 'Usine', vMap: 'Carte', mapTitle: 'Carte des ressources', mapShow: 'Afficher', mapAll: 'Tous', mapFree: 'Libres', mapUsedOnly: 'Utilisés',
     mapNode: 'Filon', mapGeyser: 'Geyser', mapSat: 'Puits de ressource', mapWell: 'Gisement de puits', mapSats: 'Puits', mapRate: 'Débit',
     mapAdd: 'Ajouter à l’usine', mapAddWell: 'Ajouter les puits', mapGoto: 'Voir dans l’usine', mapUnlink: 'Délier', mapUsed: 'UTILISÉ', mapAdded: 'ajouté(s) à l’usine',
-    balLimit: 'Calé sur', balNothing: 'Aucune connexion pour caler cette machine.', balSrc: 'sources augmentées', mapShowOn: 'Voir sur la carte', mapNoData: 'Les données des filons n’ont pas pu être chargées. Recharge la page sans cache (Cmd + Maj + R).', mapOcNote: 'à 250 % (plafonné par le convoyeur Mk.6)',
+    balLimit: 'Calé sur', balNothing: 'Aucune connexion pour caler cette machine.', balSrc: 'sources augmentées', split: 'Répartition', splitMax: 'Débit maximum (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'Tout en auto', splitTo: 'Vers', splitHelp: 'En auto, la sortie est partagée comme un répartiteur : à parts égales, chaque machine prend ce dont elle a besoin et le reste passe aux autres. Fixe un maximum pour réserver ou limiter un débit.', mapShowOn: 'Voir sur la carte', mapNoData: 'Les données des filons n’ont pas pu être chargées. Recharge la page sans cache (Cmd + Maj + R).', mapOcNote: 'à 250 % (plafonné par le convoyeur Mk.6)',
     mapHelp: 'Clique un filon pour l’ajouter à ton usine avec sa pureté. Les filons déjà utilisés sont entourés d’orange. Glisser pour déplacer, molette ou pincer pour zoomer, double-clic pour zoomer, M pour changer de vue.',
     problems: 'Problèmes', cascade: 'machine(s) ralentie(s) en aval', noProblem: 'Aucun problème détecté', starved: 'Manque', missing: 'manque', surplusBlocked: 'Surplus bloqué',
     overBelt: 'Débit au-delà du convoyeur Mk.6', overPipe: 'Débit au-delà du tuyau Mk.2',
@@ -60,7 +60,7 @@ const UI = {
     vFactory: 'Factory', vMap: 'Map', mapTitle: 'Resource map', mapShow: 'Show', mapAll: 'All', mapFree: 'Free', mapUsedOnly: 'Used',
     mapNode: 'Node', mapGeyser: 'Geyser', mapSat: 'Resource well', mapWell: 'Well site', mapSats: 'Wells', mapRate: 'Rate',
     mapAdd: 'Add to factory', mapAddWell: 'Add the wells', mapGoto: 'Show in factory', mapUnlink: 'Unlink', mapUsed: 'USED', mapAdded: 'added to the factory',
-    balLimit: 'Matched to', balNothing: 'No connection to match this machine to.', balSrc: 'sources raised', mapShowOn: 'Show on map', mapNoData: 'Node data could not be loaded. Reload the page without cache (Cmd + Shift + R).', mapOcNote: 'at 250% (capped by Mk.6 belt)',
+    balLimit: 'Matched to', balNothing: 'No connection to match this machine to.', balSrc: 'sources raised', split: 'Split', splitMax: 'Maximum rate (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'All auto', splitTo: 'To', splitHelp: 'In auto, the output is shared like a splitter: evenly, each machine takes what it needs and the rest goes to the others. Set a maximum to reserve or cap a flow.', mapShowOn: 'Show on map', mapNoData: 'Node data could not be loaded. Reload the page without cache (Cmd + Shift + R).', mapOcNote: 'at 250% (capped by Mk.6 belt)',
     mapHelp: 'Click a node to add it to your factory with its purity. Nodes already in use are ringed in orange. Drag to pan, wheel or pinch to zoom, double-click to zoom in, M to switch view.',
     problems: 'Problems', cascade: 'machine(s) slowed down downstream', noProblem: 'No problem detected', starved: 'Shortage', missing: 'missing', surplusBlocked: 'Backed-up surplus',
     overBelt: 'Flow exceeds Mk.6 belt', overPipe: 'Flow exceeds Mk.2 pipe',
@@ -211,62 +211,59 @@ function solveFlows() {
   const ports = {}, nodeF = {}, nodeR = {};
   for (const n of S.nodes) {
     const R = nodeRates(n); nodeR[n.id] = R; nodeF[n.id] = 1;
-    R.ins.forEach((p, i) => ports[n.id + '<' + p.item] = { n, item: p.item, dir: 'in', base: p.rate, i, sink: n.type === 'sink', conn: false, sat: 1 });
-    R.outs.forEach((p, i) => ports[n.id + '>' + p.item] = { n, item: p.item, dir: 'out', base: p.rate, i, conn: false });
+    R.ins.forEach((p, i) => ports[n.id + '<' + p.item] = { n, item: p.item, dir: 'in', base: p.rate, i, sink: n.type === 'sink', conn: false, sat: 1, recv: 0, edges: [] });
+    R.outs.forEach((p, i) => ports[n.id + '>' + p.item] = { n, item: p.item, dir: 'out', base: p.rate, i, conn: false, flow: 0, used: 0, surplus: 0, edges: [] });
   }
-  const parent = {}; const find = k => { while (parent[k] !== k) { parent[k] = parent[parent[k]]; k = parent[k]; } return k; };
-  for (const k in ports) parent[k] = k;
-  const validEdges = [];
+  const E = [];
   for (const e of S.edges) {
-    const a = e.from + '>' + e.item, b = e.to + '<' + e.item;
-    if (!ports[a] || !ports[b]) continue;
-    ports[a].conn = ports[b].conn = true; parent[find(a)] = find(b); validEdges.push(e);
+    const a = ports[e.from + '>' + e.item], b = ports[e.to + '<' + e.item];
+    if (!a || !b) continue;
+    const ed = { e, P: a, C: b, flow: 0, limit: e.limit > 0 ? +e.limit : null };
+    a.conn = b.conn = true; a.edges.push(ed); b.edges.push(ed); E.push(ed);
   }
-  const comps = {};
-  for (const k in ports) { if (!ports[k].conn) continue; (comps[find(k)] ||= []).push(ports[k]); }
-  const compList = Object.values(comps);
-  for (let it = 0; it < 200; it++) {
-    for (const c of compList) {
-      let Sx = 0, D = 0;
-      for (const p of c) { if (p.dir === 'out') Sx += p.base * nodeF[p.n.id]; else D += p.base; }
-      const sat = D > 1e-12 ? Math.min(1, Sx / D) : 1;
-      for (const p of c) if (p.dir === 'in') p.sat = sat;
+  const outPorts = Object.values(ports).filter(p => p.dir === 'out' && p.edges.length);
+  const inPorts = Object.values(ports).filter(p => p.dir === 'in');
+  // Split one producer port's output over its connections:
+  // 1) connections with a max rate get up to that rate, 2) the rest is shared like a splitter
+  // (even split, capped by what each consumer still needs, leftovers passed on), 3) outputs/sinks take what is left.
+  const distribute = P => {
+    let left = P.flow;
+    const need = ed => ed.C.sink ? Infinity : Math.max(0, ed.C.base - (ed.C.recv - ed.flow));
+    const set = (ed, v) => { ed.C.recv += v - ed.flow; ed.flow = v; };
+    const fixed = P.edges.filter(ed => ed.limit != null), auto = P.edges.filter(ed => ed.limit == null && !ed.C.sink), sinks = P.edges.filter(ed => ed.limit == null && ed.C.sink);
+    for (const ed of fixed) { const v = Math.min(ed.limit, ed.C.sink ? Infinity : need(ed), left); set(ed, v); left -= v; }
+    let pool = auto.map(ed => ({ ed, n: need(ed) })).sort((a, b) => a.n - b.n);
+    pool.forEach(x => set(x.ed, 0));
+    while (pool.length) {
+      const share = left / pool.length;
+      if (pool[0].n <= share + 1e-12) { const x = pool.shift(); set(x.ed, x.n); left -= x.n; }
+      else { pool.forEach(x => set(x.ed, share)); left = 0; pool = []; }
     }
-    for (const k in ports) { const p = ports[k]; if (p.dir === 'in' && !p.conn) p.sat = (p.sink || p.base <= 1e-12) ? 1 : 0; }
+    sinks.forEach(ed => { const v = sinks.length ? left / sinks.length : 0; set(ed, v); });
+    if (sinks.length) left = 0;
+    P.used = P.flow - left; P.surplus = left;
+  };
+  for (let outer = 0; outer < 120; outer++) {
+    for (const P of outPorts) P.flow = P.base * nodeF[P.n.id];
+    for (let sweep = 0; sweep < 25; sweep++) {
+      let ch = 0;
+      for (const P of outPorts) { const before = P.edges.map(ed => ed.flow); distribute(P); P.edges.forEach((ed, i) => ch = Math.max(ch, Math.abs(ed.flow - before[i]))); }
+      if (ch < 1e-9) break;
+    }
+    for (const p of inPorts) p.sat = p.sink || p.base <= 1e-12 ? 1 : Math.min(1, p.recv / p.base);
     let delta = 0;
     for (const n of S.nodes) {
       if (n.type !== 'recipe') continue;
       let f = 1; for (const p of nodeR[n.id].ins) { const pp = ports[n.id + '<' + p.item]; if (pp.base > 1e-12) f = Math.min(f, pp.sat); }
-      delta = Math.max(delta, Math.abs(f - nodeF[n.id])); nodeF[n.id] = f;
+      // damped update so loops settle
+      const nf = outer < 60 ? f : (f + nodeF[n.id]) / 2;
+      delta = Math.max(delta, Math.abs(nf - nodeF[n.id])); nodeF[n.id] = nf;
     }
-    if (delta < 1e-10) break;
+    if (delta < 1e-9) break;
   }
-  // final distribution
-  for (const c of compList) {
-    let Sx = 0, D = 0, sinks = [];
-    for (const p of c) { if (p.dir === 'out') Sx += p.base * nodeF[p.n.id]; else { D += p.base; if (p.sink) sinks.push(p); } }
-    const used = Math.min(Sx, D), left = Sx - used;
-    const toSinks = sinks.length ? left : 0;
-    const useFrac = Sx > 1e-12 ? (used + toSinks) / Sx : 0;
-    for (const p of c) {
-      if (p.dir === 'out') { p.flow = p.base * nodeF[p.n.id]; p.used = p.flow * useFrac; p.surplus = p.flow - p.used; }
-      else { p.recv = p.base * p.sat + (p.sink ? toSinks / sinks.length : 0); }
-    }
-  }
-  for (const k in ports) {
-    const p = ports[k];
-    if (!p.conn) { if (p.dir === 'out') { p.flow = p.base * nodeF[p.n.id]; p.used = 0; p.surplus = 0; p.free = p.flow; } else p.recv = p.sink ? 0 : 0; }
-  }
-  // edge flows
+  for (const k in ports) { const p = ports[k]; if (p.dir === 'out' && !p.conn) { p.flow = p.base * nodeF[p.n.id]; p.used = 0; p.surplus = 0; p.free = p.flow; } }
   const out = {};
-  const byFrom = {};
-  for (const e of validEdges) (byFrom[e.from + '>' + e.item] ||= []).push(e);
-  for (const k in byFrom) {
-    const P = ports[k]; const list = byFrom[k];
-    const w = list.map(e => { const C = ports[e.to + '<' + e.item]; return Math.max(0, C.recv); });
-    const W = w.reduce((a, b) => a + b, 0);
-    list.forEach((e, i) => { const C = ports[e.to + '<' + e.item]; out[e.id] = { flow: W > 1e-12 ? P.used * w[i] / W : 0, starve: !C.sink && C.sat < 0.9999 }; });
-  }
+  for (const ed of E) out[ed.e.id] = { flow: ed.flow, starve: !ed.C.sink && ed.C.sat < 0.9999, limit: ed.limit };
   F = { ports, edges: out, nodeF, nodeR };
 }
 
@@ -353,7 +350,7 @@ function renderEdges() {
     parts.push(`<path class="edge-hit" data-edge="${e.id}" d="${d}"/>`);
     const bl = beltLabel(e.item, ef.flow);
     const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2 - 6;
-    parts.push(`<text class="elab" x="${mx}" y="${my}" text-anchor="middle">${fmt(ef.flow)}<tspan class="${bl.over ? 'over' : 'mk'}"> · ${bl.txt}</tspan></text>`);
+    parts.push(`<text class="elab" x="${mx}" y="${my}" text-anchor="middle">${fmt(ef.flow)}<tspan class="${bl.over ? 'over' : 'mk'}"> · ${bl.txt}</tspan>${ef.limit ? `<tspan class="lim"> · max ${fmt(ef.limit)}</tspan>` : ''}</text>`);
   }
   if (drag && drag.kind === 'wire') parts.push(`<path class="edge ghost" d="${drag.dir === 'out' ? edgePath(drag.p, drag.m) : edgePath(drag.m, drag.p)}"/>`);
   edgesEl.innerHTML = parts.join('');
@@ -407,7 +404,7 @@ function renderSummary() {
     (F.nodeR[n.id]?.outs || []).forEach(o => {
       const P = F.ports[n.id + '>' + o.item];
       if (!P.conn && n.type !== 'source' && P.flow > 1e-9) final[o.item] = (final[o.item] || 0) + P.flow;
-      if (P.conn && P.surplus > 1e-4) problems.push({ type: 'w', id: n.id, item: o.item, title: nodeTitle(n), txt: `${t('surplusBlocked')} : ${fmt(P.surplus)} ${tn(o.item)}${t('perMin')}` });
+      if (P.conn && P.surplus > 1e-4 && n.type !== 'source') problems.push({ type: 'w', id: n.id, item: o.item, title: nodeTitle(n), txt: `${t('surplusBlocked')} : ${fmt(P.surplus)} ${tn(o.item)}${t('perMin')}` });
     });
   }
   for (const e of S.edges) {
@@ -458,6 +455,9 @@ function renderInspector() {
     box.innerHTML = `<div class="ptitle">${img(e.item)}<div>${esc(tn(e.item))}<small>${t('edge')} · ${esc(nodeTitle(byId(e.from)))} → ${esc(nodeTitle(byId(e.to)))}</small></div></div>
       <div class="sec"><div class="kv"><span class="k">${t('flow')}</span><span class="v">${fmt(ef.flow)}<small>${t('perMin')}</small></span></div>
       <div class="kv"><span class="k">${isFluid(e.item) ? t('pipe') : t('belt')}</span><span class="v ${bl.over ? 'bad' : ''}">${bl.txt}</span></div></div>
+      <div class="sec"><h3>${t('split')}</h3>
+        <div class="field"><label>${t('splitMax')}</label><div style="display:flex;gap:6px"><input class="inp" type="number" min="0" step="any" placeholder="${t('splitAuto')}" data-lim="${e.id}" value="${e.limit || ''}"><button class="btn" data-autoe="${e.id}">${t('splitAuto')}</button></div></div>
+        <p class="muted" style="margin:0;font-size:12px">${t('splitHelp')}</p></div>
       <div class="sec"><button class="btn danger" data-i="delEdge"><img src="ui/disconnect.png" alt="">${t('del')}</button></div>`;
     return;
   }
@@ -493,6 +493,7 @@ function renderInspector() {
       </div>
       ${R.ins.length ? `<div class="sec"><h3>${t('inputs')}</h3>${io(R.ins, 'in')}</div>` : ''}
       ${R.outs.length ? `<div class="sec"><h3>${t('outputs')}</h3>${io(R.outs, 'out')}</div>` : ''}
+      ${splitHTML(n)}
       <div class="sec"><div class="kv"><span class="k">${t('power')}</span><span class="v ${p > 0 ? 'ok' : ''}">${p > 0 ? '+' : p < 0 ? '−' : ''}${fmtMW(Math.abs(p))}</span></div>
       <div class="kv"><span class="k">${t('efficiency')}</span><span class="v ${f < 0.9999 ? 'bad' : 'ok'}">${Math.round(f * 1000) / 10} %</span></div></div>
       ${n.mapNode && MAP_BY_ID[n.mapNode] ? `<div class="sec"><button class="btn" data-i="onMap" style="width:100%"><img src="ui/waypoints.png" alt="">${t('mapShowOn')}</button></div>` : ''}
@@ -508,6 +509,19 @@ function renderInspector() {
       <div class="sec btns"><button class="btn" data-i="dup"><img src="ui/copy.png" alt="">${t('dup')}</button><button class="btn danger" data-i="del"><img src="ui/delete.png" alt="">${t('del')}</button></div>`;
   }
 }
+function splitHTML(n) {
+  return (F.nodeR[n.id]?.outs || []).map(o => {
+    const es = S.edges.filter(e => e.from === n.id && e.item === o.item && F.edges[e.id]);
+    if (es.length < 2) return '';
+    const P = F.ports[n.id + '>' + o.item];
+    const rows = es.map(e => { const ef = F.edges[e.id]; const pct = P.flow > 1e-9 ? ef.flow / P.flow * 100 : 0;
+      return `<div class="split-row"><span class="k">${esc(nodeTitle(byId(e.to)))}</span><span class="bar"><i style="width:${Math.min(100, pct)}%"></i></span><span class="v">${fmt(ef.flow)}</span><input class="inp sm" type="number" min="0" step="any" placeholder="${t('splitAuto')}" data-lim="${e.id}" value="${e.limit || ''}" title="${t('splitMax')}"></div>`; }).join('');
+    const anyFixed = es.some(e => e.limit > 0);
+    return `<div class="sec"><h3>${img(o.item)} ${t('split')}${anyFixed ? `<span class="count"><button class="chip" data-autoall="${n.id}|${esc(o.item)}" style="height:22px">${t('splitAllAuto')}</button></span>` : ''}</h3>
+      <div class="split-head"><span>${t('splitTo')}</span><span>${t('flow')}</span><span>${t('splitMaxShort')}</span></div>${rows}
+      ${P.surplus > 1e-4 ? `<div class="kv"><span class="k warnc">${t('surplusBlocked')}</span><span class="v warnc">${fmt(P.surplus)}${t('perMin')}</span></div>` : ''}</div>`;
+  }).join('');
+}
 function itemFromLabel(v) { v = v.trim().toLowerCase(); return ITEMS.find(i => tn(i).toLowerCase() === v) || ITEMS.find(i => i.toLowerCase() === v) || null; }
 function ensureItemList() {
   let dl = $('#itemList'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'itemList'; document.body.appendChild(dl); }
@@ -515,6 +529,7 @@ function ensureItemList() {
 }
 const insp = $('#inspector');
 insp.addEventListener('change', e => {
+  if (e.target.dataset.lim) { const ed = S.edges.find(x => x.id === e.target.dataset.lim); if (!ed) return; commit(); const v = +e.target.value; if (v > 0) ed.limit = v; else delete ed.limit; render(); return; }
   const fEl = e.target.closest('[data-f]'); if (!fEl) return;
   const n = byId([...sel][0]); if (!n) return;
   const k = fEl.dataset.f, v = fEl.value;
@@ -538,6 +553,8 @@ insp.addEventListener('input', e => {
 insp.addEventListener('pointerup', () => { if (insp._dragging) { insp._dragging = false; render(); } });
 insp.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.autoe) { const ed = S.edges.find(x => x.id === b.dataset.autoe); if (ed && ed.limit) { commit(); delete ed.limit; render(); } return; }
+  if (b.dataset.autoall) { const [nid, item] = b.dataset.autoall.split('|'); commit(); S.edges.forEach(x => { if (x.from === nid && x.item === item) delete x.limit; }); render(); return; }
   const n = byId([...sel][0]);
   if (b.dataset.variant) { commit(); n.variant = b.dataset.variant; render(); }
   else if (b.dataset.purity) { commit(); n.purity = b.dataset.purity; render(); }
