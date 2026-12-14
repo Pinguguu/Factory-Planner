@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factory Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand"><span class="brand-mark"></span><span class="brand-name">FACTORY<b>PLANNER</b></span></div>
+  <div class="tb-group">
+    <button class="tb primary" data-act="planner" data-tip="planner"><img src="ui/numbers.png" alt=""><span data-t="planner"></span></button>
+    <button class="tb" data-act="add" data-tip="addTip"><img src="ui/add.png" alt=""><span data-t="add"></span></button>
+  </div>
+  <div class="tb-group">
+    <button class="tb icon" data-act="undo" data-tip="undo"><img src="ui/undo.png" alt=""></button>
+    <button class="tb icon" data-act="redo" data-tip="redo"><img src="ui/redo.png" alt=""></button>
+    <button class="tb icon" data-act="round" data-tip="roundTip"><img src="ui/clockspeed.png" alt=""></button>
+    <button class="tb icon" data-act="fit" data-tip="fit"><img src="ui/scale.png" alt=""></button>
+    <button class="tb icon" data-act="snap" data-tip="snap"><img src="ui/align.png" alt=""></button>
+  </div>
+  <div class="tb-spacer"></div>
+  <div class="tb-group">
+    <button class="tb icon" data-act="new" data-tip="newTip"><img src="ui/clear.png" alt=""></button>
+    <button class="tb icon" data-act="export" data-tip="export"><img src="ui/export.png" alt=""></button>
+    <button class="tb icon" data-act="import" data-tip="import"><img src="ui/import.png" alt=""></button>
+    <button class="tb icon" data-act="help" data-tip="help"><img src="ui/help.png" alt=""></button>
+    <button class="tb lang" data-act="lang"><img src="ui/language.png" alt=""><span id="langLabel">FR</span></button>
+  </div>
+  <input type="file" id="fileInput" accept=".json,application/json" hidden>
+</header>
+
+<main id="layout">
+  <aside id="summary" class="panel"></aside>
+  <section id="canvas">
+    <div id="world">
+      <svg id="edges" width="1" height="1"></svg>
+      <div id="nodes"></div>
+    </div>
+    <div id="marquee" hidden></div>
+    <div id="empty" hidden></div>
+    <div id="zoomInfo"></div>
+  </section>
+  <aside id="inspector" class="panel" hidden></aside>
+</main>
+
+<div id="palette" hidden>
+  <input id="paletteSearch" autocomplete="off" spellcheck="false">
+  <div id="paletteList"></div>
+</div>
+
+<div id="modal" hidden><div id="modalBox"></div></div>
+<div id="tooltip" hidden></div>
+<div id="toast" hidden></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1160 @@
+(() => {
+'use strict';
+const G = window.GAME, TR = window.TR;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const frac = s => { if (s == null || s === '') return null; s = String(s); if (s.includes('/')) { const [a, b] = s.split('/'); return +a / +b; } return +s; };
+const EPS = 1e-7;
+
+/* =====================================================================
+   I18N
+   ===================================================================== */
+const UI = {
+  fr: {
+    planner: 'Planificateur', add: 'Ajouter', addTip: 'Ajouter une machine', undo: 'Annuler', redo: 'Rétablir',
+    roundTip: 'Arrondir les machines (horloge ajustée)', fit: 'Ajuster la vue', snap: 'Magnétisme de grille', newTip: 'Nouvelle usine',
+    export: 'Exporter (.json)', import: 'Importer (.json)', help: 'Aide et raccourcis',
+    summary: 'Bilan de l’usine', power: 'Énergie', consumed: 'Consommée', produced: 'Produite', net: 'Bilan net', peak: 'max',
+    problems: 'Problèmes', cascade: 'machine(s) ralentie(s) en aval', noProblem: 'Aucun problème détecté', starved: 'Manque', missing: 'manque', surplusBlocked: 'Surplus bloqué',
+    overBelt: 'Débit au-delà du convoyeur Mk.6', overPipe: 'Débit au-delà du tuyau Mk.2',
+    resources: 'Ressources brutes', products: 'Production finale', machines: 'Machines', buildCost: 'Coût de construction',
+    sinkPts: 'Points de sink', perMin: '/min', none: 'Aucune', noneM: 'Aucun',
+    emptyTitle: 'Usine vide', emptyText: 'Lance le planificateur pour générer une chaîne de production complète, ou ajoute des machines à la main.',
+    openPlanner: 'Planifier une production', addMachine: 'Ajouter une machine',
+    searchRecipe: 'Rechercher une recette, un objet, une machine…', source: 'Source', sink: 'Sortie', surplus: 'Surplus',
+    sourceOf: 'Source de', sinkOf: 'Sortie de', alt: 'ALT',
+    recipe: 'Recette', machine: 'Machine', count: 'Nombre de machines', clock: 'Cadencement (%)', sloops: 'Somersloops',
+    variant: 'Modèle', purity: 'Pureté', rate: 'Débit (/min)', target: 'Objectif (/min, facultatif)', item: 'Objet',
+    inputs: 'Entrées', outputs: 'Sorties', round: 'Arrondir', balanceDown: 'Caler sur la demande', balanceUp: 'Caler sur l’apport',
+    del: 'Supprimer', dup: 'Dupliquer', selected: 'éléments sélectionnés', efficiency: 'Efficacité', received: 'reçu',
+    edge: 'Connexion', flow: 'Débit', belt: 'Convoyeur conseillé', pipe: 'Tuyau conseillé',
+    plTitle: 'Planificateur automatique', plTargets: 'Objectifs de production', plAddTarget: 'Ajouter un objectif',
+    plAvail: 'Entrées déjà disponibles', plAvailHelp: 'Objets que tu livres déjà à cette usine (gratuits jusqu’au débit indiqué).',
+    plAddAvail: 'Ajouter une entrée', plAlts: 'Recettes alternatives débloquées', all: 'Toutes', noneBtn: 'Aucune',
+    plOptions: 'Options', plConv: 'Autoriser la conversion de minerais (Convertisseur)', plFicsmas: 'Inclure les recettes FICSMAS',
+    plExtract: 'Placer des extracteurs plutôt que des sources', plMiner: 'Foreuse', plRound: 'Arrondir le nombre de machines',
+    plGoal: 'Optimiser pour', plGoalRes: 'Moins de ressources', plGoalMach: 'Moins de machines', plGoalPow: 'Moins d’énergie',
+    plCompute: 'Calculer', plPlace: 'Placer dans l’éditeur', plReplace: 'Remplacer l’usine actuelle', plAppend: 'Ajouter à côté',
+    plNoTarget: 'Ajoute au moins un objectif.', plInfeasible: 'Impossible de produire cet objectif avec les recettes autorisées.',
+    plResult: 'Résultat', plImport: 'à importer (recette alternative manquante ?)', itemPh: 'Objet…', searchAlt: 'Filtrer les recettes…', cancel: 'Annuler', close: 'Fermer',
+    confirmNew: 'Effacer l’usine actuelle ?', imported: 'Usine importée', badFile: 'Fichier invalide', copied: 'copié(s)',
+    helpTitle: 'Aide et raccourcis',
+    h: [['Double-clic / Tab', 'Ajouter une machine à la position de la souris'], ['Glisser depuis un port', 'Connecter ; relâcher dans le vide propose les recettes compatibles'],
+      ['Glisser sur le fond', 'Sélection rectangulaire (Maj pour ajouter)'], ['Clic droit / molette / Espace + glisser', 'Déplacer la vue'],
+      ['Ctrl + molette / pincer', 'Zoom'], ['Suppr', 'Supprimer la sélection'], ['Ctrl Z / Ctrl Maj Z', 'Annuler / Rétablir'],
+      ['Ctrl C / X / V / D', 'Copier / Couper / Coller / Dupliquer'], ['Ctrl A', 'Tout sélectionner'], ['F', 'Ajuster la vue'], ['R', 'Arrondir la sélection'],
+      ['P', 'Ouvrir le planificateur'], ['G', 'Magnétisme de grille']],
+    helpLegend: 'Port rouge : entrée en manque. Halo jaune : sortie qui bloque (surplus). Pointillés rouges : convoyeur insuffisant. Le pourcentage rouge sur une machine indique son efficacité réelle, propagée le long de la chaîne.',
+  },
+  en: {
+    planner: 'Planner', add: 'Add', addTip: 'Add a machine', undo: 'Undo', redo: 'Redo',
+    roundTip: 'Round machine counts (adjust clock)', fit: 'Fit view', snap: 'Snap to grid', newTip: 'New factory',
+    export: 'Export (.json)', import: 'Import (.json)', help: 'Help & shortcuts',
+    summary: 'Factory summary', power: 'Power', consumed: 'Consumed', produced: 'Produced', net: 'Net balance', peak: 'peak',
+    problems: 'Problems', cascade: 'machine(s) slowed down downstream', noProblem: 'No problem detected', starved: 'Shortage', missing: 'missing', surplusBlocked: 'Backed-up surplus',
+    overBelt: 'Flow exceeds Mk.6 belt', overPipe: 'Flow exceeds Mk.2 pipe',
+    resources: 'Raw resources', products: 'Final output', machines: 'Machines', buildCost: 'Build cost',
+    sinkPts: 'Sink points', perMin: '/min', none: 'None', noneM: 'None',
+    emptyTitle: 'Empty factory', emptyText: 'Open the planner to generate a full production chain, or add machines by hand.',
+    openPlanner: 'Plan a production', addMachine: 'Add a machine',
+    searchRecipe: 'Search a recipe, item or machine…', source: 'Source', sink: 'Output', surplus: 'Surplus',
+    sourceOf: 'Source of', sinkOf: 'Output of', alt: 'ALT',
+    recipe: 'Recipe', machine: 'Machine', count: 'Machine count', clock: 'Clock speed (%)', sloops: 'Somersloops',
+    variant: 'Model', purity: 'Purity', rate: 'Rate (/min)', target: 'Target (/min, optional)', item: 'Item',
+    inputs: 'Inputs', outputs: 'Outputs', round: 'Round', balanceDown: 'Match demand', balanceUp: 'Match supply',
+    del: 'Delete', dup: 'Duplicate', selected: 'items selected', efficiency: 'Efficiency', received: 'received',
+    edge: 'Connection', flow: 'Flow', belt: 'Suggested belt', pipe: 'Suggested pipe',
+    plTitle: 'Automatic planner', plTargets: 'Production targets', plAddTarget: 'Add a target',
+    plAvail: 'Inputs already available', plAvailHelp: 'Items you already deliver to this factory (free up to the given rate).',
+    plAddAvail: 'Add an input', plAlts: 'Unlocked alternate recipes', all: 'All', noneBtn: 'None',
+    plOptions: 'Options', plConv: 'Allow ore conversion (Converter)', plFicsmas: 'Include FICSMAS recipes',
+    plExtract: 'Place extractors instead of sources', plMiner: 'Miner', plRound: 'Round machine counts',
+    plGoal: 'Optimize for', plGoalRes: 'Fewer resources', plGoalMach: 'Fewer machines', plGoalPow: 'Less power',
+    plCompute: 'Compute', plPlace: 'Place in editor', plReplace: 'Replace current factory', plAppend: 'Add alongside',
+    plNoTarget: 'Add at least one target.', plInfeasible: 'This target cannot be produced with the allowed recipes.',
+    plResult: 'Result', plImport: 'to import (missing alternate recipe?)', itemPh: 'Item…', searchAlt: 'Filter recipes…', cancel: 'Cancel', close: 'Close',
+    confirmNew: 'Clear the current factory?', imported: 'Factory imported', badFile: 'Invalid file', copied: 'copied',
+    helpTitle: 'Help & shortcuts',
+    h: [['Double-click / Tab', 'Add a machine at the mouse position'], ['Drag from a port', 'Connect; drop on empty space to get matching recipes'],
+      ['Drag on background', 'Box select (Shift to add)'], ['Right / middle click / Space + drag', 'Pan'],
+      ['Ctrl + wheel / pinch', 'Zoom'], ['Delete', 'Delete selection'], ['Ctrl Z / Ctrl Shift Z', 'Undo / Redo'],
+      ['Ctrl C / X / V / D', 'Copy / Cut / Paste / Duplicate'], ['Ctrl A', 'Select all'], ['F', 'Fit view'], ['R', 'Round selection'],
+      ['P', 'Open the planner'], ['G', 'Snap to grid']],
+    helpLegend: 'Red port: starved input. Yellow halo: output backing up (surplus). Red dashes: undersupplied link. The red percentage on a machine is its real efficiency, propagated down the chain.',
+  }
+};
+let lang = localStorage.getItem('fp.lang') || ((navigator.language || 'fr').startsWith('fr') ? 'fr' : 'en');
+const t = k => (UI[lang][k] ?? UI.en[k] ?? k);
+const tn = n => (TR[n] && TR[n][lang]) || n;
+const icon = n => 'icons/' + String(n).replace(/ /g, '_') + '.png';
+const img = (n, cls = '') => `<img src="${icon(n)}" alt="" class="${cls}" onerror="this.style.visibility='hidden'">`;
+let NF, NF0;
+function setFormatters() {
+  NF = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 });
+  NF0 = new Intl.NumberFormat(lang, { maximumFractionDigits: 0 });
+}
+setFormatters();
+const fmt = v => { if (!isFinite(v)) return '∞'; const a = Math.abs(v); if (a > 0 && a < 0.01) return NF.format(+v.toPrecision(2)); return a >= 1000 ? NF0.format(v) : NF.format(v); };
+const fmtMW = v => { const a = Math.abs(v); return a >= 10000 ? NF.format(v / 1000) + ' GW' : fmt(v) + ' MW'; };
+
+/* =====================================================================
+   GAME DATA
+   ===================================================================== */
+const PARTS = {}; G.Parts.forEach(p => PARTS[p.Name] = p);
+const MACH = {}; G.Machines.forEach(m => MACH[m.Name] = m);
+const MULTI = {}; G.MultiMachines.forEach(m => MULTI[m.Name] = m);
+const RECIPES = {};
+const PRODUCERS = {}, CONSUMERS = {};
+G.Recipes.forEach(r => {
+  r.batch = frac(r.BatchTime) || 0;
+  const per = r.batch > 0 ? 60 / r.batch : 0;
+  r.ins = r.Parts.filter(p => frac(p.Amount) < 0).map(p => ({ item: p.Part, rate: -frac(p.Amount) * per }));
+  r.outs = r.Parts.filter(p => frac(p.Amount) > 0).map(p => ({ item: p.Part, rate: frac(p.Amount) * per }));
+  r.main = (r.outs[0] || r.ins[0] || {}).item || r.Machine;
+  RECIPES[r.Name] = r;
+  r.outs.forEach(o => (PRODUCERS[o.item] ||= []).push(r));
+  r.ins.forEach(o => (CONSUMERS[o.item] ||= []).push(r));
+});
+const RECIPE_LIST = G.Recipes;
+const ITEMS = [...new Set([...G.Parts.map(p => p.Name), ...Object.keys(PRODUCERS), ...Object.keys(CONSUMERS)])];
+const isFluid = it => !!(PARTS[it] && PARTS[it].Fluid);
+const EXTRACT = new Set(['Miner', 'Oil Extractor', 'Water Extractor', 'Resource Well Extractor']);
+const RAW = new Set(RECIPE_LIST.filter(r => EXTRACT.has(r.Machine)).flatMap(r => r.outs.map(o => o.item)));
+const RAW_LIMIT = { 'Iron Ore': 92100, 'Copper Ore': 36900, 'Limestone': 69900, 'Coal': 42300, 'Caterium Ore': 15000, 'Raw Quartz': 13500,
+  'Sulfur': 10800, 'Bauxite': 12300, 'Uranium': 2100, 'Crude Oil': 12600, 'Nitrogen Gas': 12000, 'SAM': 10200 };
+const EXTRACT_RECIPE = { 'Water': 'Water', 'Crude Oil': 'Crude Oil', 'Nitrogen Gas': 'Nitrogen Gas' };
+const BELTS = [60, 120, 270, 480, 780, 1200], PIPES = [300, 600];
+const machPower = m => frac(m && m.AveragePower);
+const isGenRecipe = r => { const m = MACH[r.Machine]; return (machPower(m) > 0) || !!(m && m.BasePower) || r.Machine === 'Geothermal Generator'; };
+
+function machineInfo(n) {
+  const r = RECIPES[n.recipe]; const mm = MULTI[r.Machine];
+  let mach = MACH[r.Machine], pr = 1, pwr = 1, variant = null, cap = null;
+  if (mm) {
+    if (mm.Machines) { variant = mm.Machines.find(x => x.Name === n.variant) || mm.Machines.find(x => x.Default) || mm.Machines[0]; mach = MACH[variant.Name]; pr *= frac(variant.PartsRatio) || 1; }
+    if (mm.Capacities) { cap = mm.Capacities.find(x => x.Name === n.purity) || mm.Capacities.find(x => x.Default) || mm.Capacities[0]; pr *= frac(cap.PartsRatio) || 1; pwr *= frac(cap.PowerRatio) || 1; }
+  }
+  return { r, mm, mach: mach || {}, machName: mach ? mach.Name : r.Machine, pr, pwr, variant, cap };
+}
+function maxSloops(n) { const mi = machineInfo(n); return mi.mach.MaxProductionShards || 0; }
+/* per-machine-at-100% output rate of a recipe node's first output (no sloop) */
+function nodeRates(n) {
+  if (n.type === 'source') return { ins: [], outs: [{ item: n.item, rate: +n.rate || 0 }] };
+  if (n.type === 'sink') return { ins: [{ item: n.item, rate: n.target ? +n.target : 0 }], outs: [] };
+  const mi = machineInfo(n);
+  const k = n.count * n.clock * mi.pr;
+  const sl = 1 + (n.sloops || 0) * (frac(mi.mach.ProductionShardMultiplier) || 0);
+  return { ins: mi.r.ins.map(i => ({ item: i.item, rate: i.rate * k })), outs: mi.r.outs.map(o => ({ item: o.item, rate: o.rate * k * sl })) };
+}
+function nodePower(n) {
+  if (n.type !== 'recipe') return 0;
+  const mi = machineInfo(n); const m = mi.mach;
+  let base = frac(mi.r.AveragePower); if (base == null) base = frac(m.AveragePower); if (base == null) base = frac(m.BasePower) || 0;
+  const exp = frac(m.OverclockPowerExponent) ?? 1;
+  const sl = 1 + (n.sloops || 0) * (frac(m.ProductionShardMultiplier) || 0);
+  const slE = frac(m.ProductionShardPowerExponent) ?? 2;
+  return base * n.count * Math.pow(n.clock, exp) * Math.pow(sl, slE) * mi.pwr;
+}
+const nodeTitle = n => n.type === 'recipe' ? tn(n.recipe) : n.type === 'source' ? tn(n.item) : tn(n.item);
+const nodeIcon = n => n.type === 'recipe' ? machineInfo(n).machName : n.item;
+
+/* =====================================================================
+   STATE / HISTORY / STORAGE
+   ===================================================================== */
+let S = load() || blank();
+let sel = new Set(), selEdge = null, snap = localStorage.getItem('fp.snap') !== '0';
+const hist = [], future = [];
+function blank() { return { nodes: [], edges: [], nextId: 1, view: { x: 80, y: 60, z: 1 } }; }
+function load() { try { const s = JSON.parse(localStorage.getItem('fp.state')); if (s && Array.isArray(s.nodes)) return sanitize(s); } catch (e) {} return null; }
+function sanitize(s) {
+  s.nodes = s.nodes.filter(n => n.type !== 'recipe' || RECIPES[n.recipe]);
+  const ids = new Set(s.nodes.map(n => n.id));
+  s.edges = (s.edges || []).filter(e => ids.has(e.from) && ids.has(e.to));
+  s.view ||= { x: 80, y: 60, z: 1 }; s.nextId ||= 1 + s.nodes.length + s.edges.length;
+  return s;
+}
+let saveT;
+function save() { clearTimeout(saveT); saveT = setTimeout(() => localStorage.setItem('fp.state', JSON.stringify(S)), 250); }
+const snapshot = () => JSON.stringify({ nodes: S.nodes, edges: S.edges, nextId: S.nextId });
+function commit() { hist.push(snapshot()); if (hist.length > 150) hist.shift(); future.length = 0; }
+function restore(json) { const o = JSON.parse(json); S.nodes = o.nodes; S.edges = o.edges; S.nextId = o.nextId; sel = new Set([...sel].filter(id => S.nodes.some(n => n.id === id))); selEdge = null; render(); }
+function undo() { if (!hist.length) return; future.push(snapshot()); restore(hist.pop()); }
+function redo() { if (!future.length) return; hist.push(snapshot()); restore(future.pop()); }
+const uid = p => p + (S.nextId++);
+const byId = id => S.nodes.find(n => n.id === id);
+
+function makeRecipeNode(recipe, x, y, extra = {}) {
+  const r = RECIPES[recipe]; const mm = MULTI[r.Machine];
+  const n = { id: uid('n'), type: 'recipe', recipe, x, y, count: 1, clock: 1, sloops: 0 };
+  if (mm && mm.Machines) n.variant = (mm.Machines.find(m => m.Default) || mm.Machines[0]).Name;
+  if (mm && mm.Capacities) n.purity = (mm.Capacities.find(c => c.Default) || mm.Capacities[0]).Name;
+  return Object.assign(n, extra);
+}
+
+/* =====================================================================
+   FLOW SOLVER (editor): propagates shortages through the graph
+   ===================================================================== */
+let F = { ports: {}, edges: {}, nodes: {} };
+function solveFlows() {
+  const ports = {}, nodeF = {}, nodeR = {};
+  for (const n of S.nodes) {
+    const R = nodeRates(n); nodeR[n.id] = R; nodeF[n.id] = 1;
+    R.ins.forEach((p, i) => ports[n.id + '<' + p.item] = { n, item: p.item, dir: 'in', base: p.rate, i, sink: n.type === 'sink', conn: false, sat: 1 });
+    R.outs.forEach((p, i) => ports[n.id + '>' + p.item] = { n, item: p.item, dir: 'out', base: p.rate, i, conn: false });
+  }
+  const parent = {}; const find = k => { while (parent[k] !== k) { parent[k] = parent[parent[k]]; k = parent[k]; } return k; };
+  for (const k in ports) parent[k] = k;
+  const validEdges = [];
+  for (const e of S.edges) {
+    const a = e.from + '>' + e.item, b = e.to + '<' + e.item;
+    if (!ports[a] || !ports[b]) continue;
+    ports[a].conn = ports[b].conn = true; parent[find(a)] = find(b); validEdges.push(e);
+  }
+  const comps = {};
+  for (const k in ports) { if (!ports[k].conn) continue; (comps[find(k)] ||= []).push(ports[k]); }
+  const compList = Object.values(comps);
+  for (let it = 0; it < 200; it++) {
+    for (const c of compList) {
+      let Sx = 0, D = 0;
+      for (const p of c) { if (p.dir === 'out') Sx += p.base * nodeF[p.n.id]; else D += p.base; }
+      const sat = D > 1e-12 ? Math.min(1, Sx / D) : 1;
+      for (const p of c) if (p.dir === 'in') p.sat = sat;
+    }
+    for (const k in ports) { const p = ports[k]; if (p.dir === 'in' && !p.conn) p.sat = (p.sink || p.base <= 1e-12) ? 1 : 0; }
+    let delta = 0;
+    for (const n of S.nodes) {
+      if (n.type !== 'recipe') continue;
+      let f = 1; for (const p of nodeR[n.id].ins) { const pp = ports[n.id + '<' + p.item]; if (pp.base > 1e-12) f = Math.min(f, pp.sat); }
+      delta = Math.max(delta, Math.abs(f - nodeF[n.id])); nodeF[n.id] = f;
+    }
+    if (delta < 1e-10) break;
+  }
+  // final distribution
+  for (const c of compList) {
+    let Sx = 0, D = 0, sinks = [];
+    for (const p of c) { if (p.dir === 'out') Sx += p.base * nodeF[p.n.id]; else { D += p.base; if (p.sink) sinks.push(p); } }
+    const used = Math.min(Sx, D), left = Sx - used;
+    const toSinks = sinks.length ? left : 0;
+    const useFrac = Sx > 1e-12 ? (used + toSinks) / Sx : 0;
+    for (const p of c) {
+      if (p.dir === 'out') { p.flow = p.base * nodeF[p.n.id]; p.used = p.flow * useFrac; p.surplus = p.flow - p.used; }
+      else { p.recv = p.base * p.sat + (p.sink ? toSinks / sinks.length : 0); }
+    }
+  }
+  for (const k in ports) {
+    const p = ports[k];
+    if (!p.conn) { if (p.dir === 'out') { p.flow = p.base * nodeF[p.n.id]; p.used = 0; p.surplus = 0; p.free = p.flow; } else p.recv = p.sink ? 0 : 0; }
+  }
+  // edge flows
+  const out = {};
+  const byFrom = {};
+  for (const e of validEdges) (byFrom[e.from + '>' + e.item] ||= []).push(e);
+  for (const k in byFrom) {
+    const P = ports[k]; const list = byFrom[k];
+    const w = list.map(e => { const C = ports[e.to + '<' + e.item]; return Math.max(0, C.recv); });
+    const W = w.reduce((a, b) => a + b, 0);
+    list.forEach((e, i) => { const C = ports[e.to + '<' + e.item]; out[e.id] = { flow: W > 1e-12 ? P.used * w[i] / W : 0, starve: !C.sink && C.sat < 0.9999 }; });
+  }
+  F = { ports, edges: out, nodeF, nodeR };
+}
+
+/* =====================================================================
+   RENDER
+   ===================================================================== */
+const W = 250, HEAD = 46, ROW = 26;
+const canvas = $('#canvas'), world = $('#world'), nodesEl = $('#nodes'), edgesEl = $('#edges');
+const nodeRows = n => { const R = F.nodeR[n.id] || nodeRates(n); return Math.max(R.ins.length, R.outs.length, 1); };
+const portPos = (n, dir, i) => ({ x: n.x + (dir === 'in' ? 0 : W), y: n.y + 1 + HEAD + 4 + i * ROW + ROW / 2 });
+
+function applyView() {
+  const v = S.view;
+  world.style.transform = `translate(${v.x}px,${v.y}px) scale(${v.z})`;
+  const g1 = 20 * v.z, g2 = 100 * v.z;
+  canvas.style.backgroundSize = `${g2}px ${g2}px,${g2}px ${g2}px,${g1}px ${g1}px,${g1}px ${g1}px`;
+  canvas.style.backgroundPosition = `${v.x}px ${v.y}px`;
+  $('#zoomInfo').textContent = Math.round(v.z * 100) + ' %';
+}
+
+function rateHTML(v, bad) { return `<span class="r${bad ? ' bad' : ''}">${fmt(v)}<small>${t('perMin')}</small></span>`; }
+
+function nodeHTML(n) {
+  const R = F.nodeR[n.id]; const f = F.nodeF[n.id] ?? 1; const rows = nodeRows(n);
+  let cls = 'node ' + n.type + (sel.has(n.id) ? ' sel' : '');
+  let head = '', foot = '';
+  if (n.type === 'recipe') {
+    const mi = machineInfo(n); const r = mi.r;
+    if (f < 0.9999) cls += ' starved';
+    const clk = Math.round(n.clock * 10000) / 100;
+    let sub = `${fmt(n.count)} × ${tn(mi.machName)}`;
+    if (mi.cap && mi.mm.Capacities.length > 1 && mi.cap.Name) sub += ' · ' + tn(mi.cap.Name);
+    head = `${img(mi.machName)}<div class="tt"><div class="nm">${r.Alternate ? `<span class="alt">${t('alt')}</span>` : ''}${esc(tn(r.Name))}</div><div class="sb">${esc(sub)}</div></div>${f < 0.9999 ? `<span class="eff">${Math.round(f * 100)} %</span>` : ''}`;
+    const p = nodePower(n);
+    foot = `<div class="nf"><img src="ui/clockspeed.png" class="inv" alt="">${NF.format(clk)} %${n.sloops ? ` <img src="ui/somersloop.png" alt=""> ${n.sloops}` : ''}<span class="pw${p > 0 ? ' gen' : ''}">${p ? (p > 0 ? '+' : '−') + fmtMW(Math.abs(p * (p > 0 ? f : 1))) : ''}</span></div>`;
+  } else if (n.type === 'source') {
+    head = `${img(n.item)}<div class="tt"><div class="nm">${esc(tn(n.item))}</div><div class="sb">${t('source')}</div></div>`;
+  } else {
+    if (n.kind === 'surplus') cls += ' surplus';
+    head = `${img(n.item)}<div class="tt"><div class="nm">${esc(tn(n.item))}</div><div class="sb">${n.kind === 'surplus' ? t('surplus') : t('sink')}</div></div>`;
+  }
+  const portsHtml = [], inRows = [], outRows = [];
+  R.ins.forEach((p, i) => {
+    const P = F.ports[n.id + '<' + p.item];
+    const starve = P && !P.sink && P.sat < 0.9999 && P.base > 1e-12;
+    let txt;
+    if (n.type === 'sink') txt = n.target ? `<span class="r${P.recv < n.target - 1e-6 ? ' bad' : ''}">${fmt(P.recv)}<small> / ${fmt(+n.target)}</small></span>` : rateHTML(P.recv);
+    else txt = rateHTML(p.rate, starve);
+    inRows.push(`<div class="row">${img(p.item)}${txt}</div>`);
+    portsHtml.push(`<div class="port${isFluid(p.item) ? ' fluid' : ''}${P && P.conn ? ' on' : ''}${starve ? ' starve' : ''}" data-port="${n.id}|in|${esc(p.item)}" style="left:-1px;top:${HEAD + 4 + i * ROW + ROW / 2}px"></div>`);
+  });
+  R.outs.forEach((p, i) => {
+    const P = F.ports[n.id + '>' + p.item];
+    const sur = P && P.conn && P.surplus > 1e-6;
+    outRows.push(`<div class="row">${n.type === 'source' ? `<span class="nmi">${esc(tn(p.item))}</span>` : ''}${rateHTML(P ? P.flow : p.rate)}${img(p.item)}</div>`);
+    portsHtml.push(`<div class="port${isFluid(p.item) ? ' fluid' : ''}${P && P.conn ? ' on' : ''}${sur ? ' surplus' : ''}" data-port="${n.id}|out|${esc(p.item)}" style="left:${W - 1}px;top:${HEAD + 4 + i * ROW + ROW / 2}px"></div>`);
+  });
+  if (n.type === 'sink' && n.kind !== 'surplus' && false) {}
+  return `<div class="${cls}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px">
+    <div class="nh">${head}</div>
+    <div class="rows" style="height:${rows * ROW + 8}px"><div class="col in">${inRows.join('')}</div><div class="col out">${outRows.join('')}</div></div>
+    ${foot}${portsHtml.join('')}</div>`;
+}
+
+function edgePath(a, b) {
+  const dx = Math.max(50, Math.abs(b.x - a.x) * 0.5);
+  return `M${a.x},${a.y} C${a.x + dx},${a.y} ${b.x - dx},${b.y} ${b.x},${b.y}`;
+}
+function beltLabel(item, flow) {
+  const tiers = isFluid(item) ? PIPES : BELTS;
+  const i = tiers.findIndex(c => flow <= c + 1e-6);
+  return i < 0 ? { txt: '>Mk.' + tiers.length, over: true } : { txt: 'Mk.' + (i + 1), over: false };
+}
+function renderEdges() {
+  const parts = [];
+  for (const e of S.edges) {
+    const a = byId(e.from), b = byId(e.to); if (!a || !b) continue;
+    const Pa = F.ports[e.from + '>' + e.item], Pb = F.ports[e.to + '<' + e.item]; if (!Pa || !Pb) continue;
+    const p1 = portPos(a, 'out', Pa.i), p2 = portPos(b, 'in', Pb.i);
+    const ef = F.edges[e.id] || { flow: 0 };
+    const d = edgePath(p1, p2);
+    const kind = isFluid(e.item) ? 'fluid' : 'solid';
+    parts.push(`<path class="edge ${kind}${ef.starve ? ' starve' : ''}${selEdge === e.id ? ' sel' : ''}" d="${d}"/>`);
+    parts.push(`<path class="edge-hit" data-edge="${e.id}" d="${d}"/>`);
+    const bl = beltLabel(e.item, ef.flow);
+    const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2 - 6;
+    parts.push(`<text class="elab" x="${mx}" y="${my}" text-anchor="middle">${fmt(ef.flow)}<tspan class="${bl.over ? 'over' : 'mk'}"> · ${bl.txt}</tspan></text>`);
+  }
+  if (drag && drag.kind === 'wire') parts.push(`<path class="edge ghost" d="${drag.dir === 'out' ? edgePath(drag.p, drag.m) : edgePath(drag.m, drag.p)}"/>`);
+  edgesEl.innerHTML = parts.join('');
+}
+
+function render() {
+  solveFlows();
+  nodesEl.innerHTML = S.nodes.map(nodeHTML).join('');
+  renderEdges();
+  applyView();
+  renderSummary();
+  renderInspector();
+  $('#empty').hidden = S.nodes.length > 0;
+  $('[data-act=undo]').disabled = !hist.length;
+  $('[data-act=redo]').disabled = !future.length;
+  $('[data-act=snap]').classList.toggle('on', snap);
+  save();
+}
+/* cheap update while dragging nodes */
+function moveNodesDom(ids) {
+  for (const id of ids) { const n = byId(id); const el = nodesEl.querySelector(`[data-id="${id}"]`); if (el) { el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; } }
+  renderEdges();
+}
+
+/* =====================================================================
+   SUMMARY PANEL
+   ===================================================================== */
+function renderSummary() {
+  let use = 0, made = 0;
+  const raw = {}, final = {}, mach = {}, cost = {}, problems = []; let cascade = 0;
+  for (const n of S.nodes) {
+    const f = F.nodeF[n.id] ?? 1;
+    if (n.type === 'recipe') {
+      const p = nodePower(n); if (p < 0) use -= p; else made += p * f;
+      const mi = machineInfo(n); const cnt = Math.ceil(n.count - 1e-9);
+      mach[mi.machName] = (mach[mi.machName] || 0) + n.count;
+      (mi.mach.Cost || []).forEach(c => cost[c.Part] = (cost[c.Part] || 0) + frac(c.Amount) * cnt);
+      if (EXTRACT.has(mi.r.Machine)) mi.r.outs.forEach(o => { const P = F.ports[n.id + '>' + o.item]; raw[o.item] = (raw[o.item] || 0) + P.flow; });
+      if (f < 0.9999) {
+        let root = false;
+        F.nodeR[n.id].ins.forEach(p => { const P = F.ports[n.id + '<' + p.item]; if (!(P.sat < 0.9999 && P.base > 1e-12)) return;
+          const ups = S.edges.filter(e => e.to === n.id && e.item === p.item).map(e => F.nodeF[e.from] ?? 1);
+          if (ups.every(v => v >= 0.9999)) { root = true; problems.push({ type: 'bad', id: n.id, item: p.item, title: tn(n.recipe), txt: `${t('missing')} ${fmt(P.base - P.base * P.sat)} ${tn(p.item)}${t('perMin')}` }); } });
+        if (!root) cascade++;
+      }
+    } else if (n.type === 'source') { raw[n.item] = (raw[n.item] || 0) + (+n.rate || 0); }
+    else if (n.type === 'sink') {
+      const P = F.ports[n.id + '<' + n.item]; final[n.item] = (final[n.item] || 0) + P.recv;
+      if (n.target && P.recv < n.target - 1e-6) problems.push({ type: 'bad', id: n.id, item: n.item, title: tn(n.item), txt: `${t('missing')} ${fmt(n.target - P.recv)}${t('perMin')}` });
+    }
+    (F.nodeR[n.id]?.outs || []).forEach(o => {
+      const P = F.ports[n.id + '>' + o.item];
+      if (!P.conn && n.type !== 'source' && P.flow > 1e-9) final[o.item] = (final[o.item] || 0) + P.flow;
+      if (P.conn && P.surplus > 1e-4) problems.push({ type: 'w', id: n.id, item: o.item, title: nodeTitle(n), txt: `${t('surplusBlocked')} : ${fmt(P.surplus)} ${tn(o.item)}${t('perMin')}` });
+    });
+  }
+  for (const e of S.edges) {
+    const ef = F.edges[e.id]; if (!ef) continue;
+    if (beltLabel(e.item, ef.flow).over) problems.push({ type: 'w', id: e.to, item: e.item, title: tn(e.item), txt: `${isFluid(e.item) ? t('overPipe') : t('overBelt')} (${fmt(ef.flow)}${t('perMin')})` });
+  }
+  const pts = Object.entries(final).reduce((a, [k, v]) => a + v * ((PARTS[k] && PARTS[k].SinkPoints) || 0), 0);
+  const list = (o, empty, cls = '') => {
+    const e = Object.entries(o).filter(([, v]) => v > 1e-9).sort((a, b) => b[1] - a[1]);
+    return e.length ? e.map(([k, v]) => `<div class="kv ${cls}">${img(k)}<span class="k">${esc(tn(k))}</span><span class="v">${fmt(v)}<small>${t('perMin')}</small></span></div>`).join('') : `<div class="empty-note">${empty}</div>`;
+  };
+  const machHtml = Object.entries(mach).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="kv">${img(k)}<span class="k">${esc(tn(k))}</span><span class="v">${fmt(v)} <small>(${Math.ceil(v - 1e-9)})</small></span></div>`).join('') || `<div class="empty-note">${t('noneM')}</div>`;
+  const costHtml = Object.entries(cost).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="kv">${img(k)}<span class="k">${esc(tn(k))}</span><span class="v">${fmt(v)}</span></div>`).join('') || `<div class="empty-note">${t('none')}</div>`;
+  const probHtml = problems.length ? problems.slice(0, 40).map((p, i) => `<div class="alert ${p.type === 'w' ? 'w' : ''}" data-focus="${p.id}">${img(p.item)}<span class="k">${esc(p.title)}<small>${esc(p.txt)}</small></span></div>`).join('') + (cascade ? `<div class="empty-note">+ ${cascade} ${t('cascade')}</div>` : '') : `<div class="empty-note ok">${t('noProblem')}</div>`;
+  const net = made - use;
+  $('#summary').innerHTML = `
+    <div class="ptitle">${t('summary')}</div>
+    <div class="sec"><h3>${t('power')}</h3><div class="power">
+      <div class="cell"><div class="lab">${t('consumed')}</div><div class="num">${fmtMW(use).replace(/ (MW|GW)/, '<small>$1</small>')}</div></div>
+      <div class="cell"><div class="lab">${t('produced')}</div><div class="num ok">${fmtMW(made).replace(/ (MW|GW)/, '<small>$1</small>')}</div></div>
+      ${made > 0 ? `<div class="cell wide"><span class="lab">${t('net')}</span><span class="num ${net < 0 ? 'bad' : 'ok'}">${net >= 0 ? '+' : '−'}${fmtMW(Math.abs(net))}</span></div>` : ''}
+    </div></div>
+    <div class="sec"><h3>${t('problems')}<span class="count">${problems.length || ''}</span></h3>${probHtml}</div>
+    <div class="sec"><h3>${t('resources')}</h3>${list(raw, t('none'))}</div>
+    <div class="sec"><h3>${t('products')}${pts ? `<span class="count">${fmt(pts)} pts${t('perMin')}</span>` : ''}</h3>${list(final, t('noneM'))}</div>
+    <div class="sec"><h3>${t('machines')}<span class="count">${Object.values(mach).reduce((a, v) => a + Math.ceil(v - 1e-9), 0) || ''}</span></h3>${machHtml}</div>
+    <div class="sec"><h3>${t('buildCost')}</h3>${costHtml}</div>`;
+}
+$('#summary').addEventListener('click', e => {
+  const a = e.target.closest('[data-focus]'); if (!a) return;
+  const n = byId(a.dataset.focus); if (!n) return;
+  sel = new Set([n.id]); selEdge = null;
+  const r = canvas.getBoundingClientRect();
+  S.view.x = r.width / 2 - (n.x + W / 2) * S.view.z; S.view.y = r.height / 2 - (n.y + 60) * S.view.z;
+  render();
+});
+
+/* =====================================================================
+   INSPECTOR
+   ===================================================================== */
+function renderInspector() {
+  const box = $('#inspector');
+  if (selEdge) {
+    const e = S.edges.find(x => x.id === selEdge); const ef = F.edges[selEdge];
+    if (!e || !ef) { box.hidden = true; return; }
+    const bl = beltLabel(e.item, ef.flow);
+    box.hidden = false;
+    box.innerHTML = `<div class="ptitle">${img(e.item)}<div>${esc(tn(e.item))}<small>${t('edge')} · ${esc(nodeTitle(byId(e.from)))} → ${esc(nodeTitle(byId(e.to)))}</small></div></div>
+      <div class="sec"><div class="kv"><span class="k">${t('flow')}</span><span class="v">${fmt(ef.flow)}<small>${t('perMin')}</small></span></div>
+      <div class="kv"><span class="k">${isFluid(e.item) ? t('pipe') : t('belt')}</span><span class="v ${bl.over ? 'bad' : ''}">${bl.txt}</span></div></div>
+      <div class="sec"><button class="btn danger" data-i="delEdge"><img src="ui/disconnect.png" alt="">${t('del')}</button></div>`;
+    return;
+  }
+  if (sel.size === 0) { box.hidden = true; return; }
+  box.hidden = false;
+  if (sel.size > 1) {
+    box.innerHTML = `<div class="ptitle">${sel.size} ${t('selected')}</div>
+      <div class="sec btns"><button class="btn" data-i="round"><img src="ui/clockspeed.png" alt="">${t('round')}</button><button class="btn" data-i="dup"><img src="ui/copy.png" alt="">${t('dup')}</button><button class="btn danger" data-i="del"><img src="ui/delete.png" alt="">${t('del')}</button></div>`;
+    return;
+  }
+  const n = byId([...sel][0]); if (!n) { box.hidden = true; return; }
+  const f = F.nodeF[n.id] ?? 1;
+  const R = F.nodeR[n.id];
+  const io = (arr, dir) => arr.map(p => { const P = F.ports[n.id + (dir === 'in' ? '<' : '>') + p.item]; const v = dir === 'in' ? p.rate : P.flow; const bad = dir === 'in' && P.sat < 0.9999 && P.base > 1e-12;
+    return `<div class="kv">${img(p.item)}<span class="k">${esc(tn(p.item))}</span><span class="v ${bad ? 'bad' : ''}">${dir === 'in' && bad ? fmt(P.recv) + ' / ' : ''}${fmt(v)}<small>${t('perMin')}</small></span></div>`; }).join('');
+  if (n.type === 'recipe') {
+    const mi = machineInfo(n); const r = mi.r;
+    const sibl = [...new Set([...(PRODUCERS[r.main] || []), ...(r.outs.length ? [] : CONSUMERS[r.main] || []), r])].filter(x => x.Machine === r.Machine || !r.Ficsmas);
+    const ms = maxSloops(n);
+    let extra = '';
+    if (mi.mm && mi.mm.Machines) extra += `<div class="field"><label>${t('variant')}</label><div class="chips">${mi.mm.Machines.map(m => `<button class="chip${m.Name === mi.variant.Name ? ' on' : ''}" data-variant="${esc(m.Name)}">${esc(tn(m.Name))}</button>`).join('')}</div></div>`;
+    if (mi.mm && mi.mm.Capacities && mi.mm.Capacities.length > 1) extra += `<div class="field"><label>${t('purity')}</label><div class="chips">${mi.mm.Capacities.map(c => `<button class="chip${c.Name === mi.cap.Name ? ' on' : ''}" data-purity="${esc(c.Name)}">${esc(tn(c.Name))}</button>`).join('')}</div></div>`;
+    const p = nodePower(n);
+    box.innerHTML = `<div class="ptitle">${img(mi.machName)}<div>${esc(tn(r.Name))}<small>${esc(tn(mi.machName))}${r.Alternate ? ' · ' + t('alt') : ''}</small></div></div>
+      <div class="sec">
+        <div class="field"><label>${t('recipe')}</label><select class="sel" data-f="recipe">${sibl.map(x => `<option value="${esc(x.Name)}"${x.Name === r.Name ? ' selected' : ''}>${x.Alternate ? '★ ' : ''}${esc(tn(x.Name))} — ${esc(tn(x.Machine))}</option>`).join('')}</select></div>
+        <div class="row2"><div class="field"><label>${t('count')}</label><input class="inp" type="number" min="0" step="any" data-f="count" value="${+n.count.toFixed(4)}"></div>
+        <div class="field"><label>${t('clock')}</label><input class="inp" type="number" min="1" max="250" step="any" data-f="clock" value="${+(n.clock * 100).toFixed(4)}"></div></div>
+        <div class="field"><input class="rng" type="range" min="1" max="250" step="1" data-f="clockR" value="${n.clock * 100}"></div>
+        ${extra}
+        ${ms ? `<div class="field"><label>${t('sloops')}</label><div class="sloops">${Array.from({ length: ms }, (_, i) => `<button class="sloop${i < n.sloops ? ' on' : ''}" data-sloop="${i + 1}"><img src="ui/somersloop.png" alt=""></button>`).join('')}</div></div>` : ''}
+        <div class="btns"><button class="btn" data-i="round" title="R">${t('round')}</button><button class="btn" data-i="balDown">${t('balanceDown')}</button><button class="btn" data-i="balUp">${t('balanceUp')}</button></div>
+      </div>
+      ${R.ins.length ? `<div class="sec"><h3>${t('inputs')}</h3>${io(R.ins, 'in')}</div>` : ''}
+      ${R.outs.length ? `<div class="sec"><h3>${t('outputs')}</h3>${io(R.outs, 'out')}</div>` : ''}
+      <div class="sec"><div class="kv"><span class="k">${t('power')}</span><span class="v ${p > 0 ? 'ok' : ''}">${p > 0 ? '+' : p < 0 ? '−' : ''}${fmtMW(Math.abs(p))}</span></div>
+      <div class="kv"><span class="k">${t('efficiency')}</span><span class="v ${f < 0.9999 ? 'bad' : 'ok'}">${Math.round(f * 1000) / 10} %</span></div></div>
+      <div class="sec btns"><button class="btn" data-i="dup"><img src="ui/copy.png" alt="">${t('dup')}</button><button class="btn danger" data-i="del"><img src="ui/delete.png" alt="">${t('del')}</button></div>`;
+  } else {
+    const isSrc = n.type === 'source';
+    box.innerHTML = `<div class="ptitle">${img(n.item)}<div>${esc(tn(n.item))}<small>${isSrc ? t('source') : n.kind === 'surplus' ? t('surplus') : t('sink')}</small></div></div>
+      <div class="sec">
+        <div class="field"><label>${t('item')}</label><input class="inp" list="itemList" data-f="item" value="${esc(tn(n.item))}"></div>
+        <div class="field"><label>${isSrc ? t('rate') : t('target')}</label><input class="inp" type="number" min="0" step="any" data-f="${isSrc ? 'rate' : 'target'}" value="${isSrc ? n.rate : (n.target || '')}"></div>
+        ${!isSrc ? `<div class="kv">${img(n.item)}<span class="k">${t('received')}</span><span class="v">${fmt(F.ports[n.id + '<' + n.item].recv)}<small>${t('perMin')}</small></span></div>` : ''}
+      </div>
+      <div class="sec btns"><button class="btn" data-i="dup"><img src="ui/copy.png" alt="">${t('dup')}</button><button class="btn danger" data-i="del"><img src="ui/delete.png" alt="">${t('del')}</button></div>`;
+  }
+}
+function itemFromLabel(v) { v = v.trim().toLowerCase(); return ITEMS.find(i => tn(i).toLowerCase() === v) || ITEMS.find(i => i.toLowerCase() === v) || null; }
+function ensureItemList() {
+  let dl = $('#itemList'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'itemList'; document.body.appendChild(dl); }
+  dl.innerHTML = ITEMS.map(tn).sort((a, b) => a.localeCompare(b, lang)).map(s => `<option value="${esc(s)}">`).join('');
+}
+const insp = $('#inspector');
+insp.addEventListener('change', e => {
+  const fEl = e.target.closest('[data-f]'); if (!fEl) return;
+  const n = byId([...sel][0]); if (!n) return;
+  const k = fEl.dataset.f, v = fEl.value;
+  commit();
+  if (k === 'recipe') changeRecipe(n, v);
+  else if (k === 'count') n.count = Math.max(0, +v || 0);
+  else if (k === 'clock' || k === 'clockR') n.clock = Math.min(2.5, Math.max(0.01, (+v || 100) / 100));
+  else if (k === 'rate') n.rate = Math.max(0, +v || 0);
+  else if (k === 'target') n.target = Math.max(0, +v || 0) || null;
+  else if (k === 'item') { const it = itemFromLabel(v); if (it && it !== n.item) { S.edges = S.edges.filter(x => x.from !== n.id && x.to !== n.id); n.item = it; } }
+  render();
+});
+insp.addEventListener('input', e => {
+  if (e.target.dataset.f !== 'clockR') return;
+  const n = byId([...sel][0]); if (!n) return;
+  if (!insp._dragging) { commit(); insp._dragging = true; }
+  n.clock = +e.target.value / 100;
+  solveFlows(); nodesEl.querySelector(`[data-id="${n.id}"]`).outerHTML = nodeHTML(n); renderEdges(); renderSummary();
+  const c = insp.querySelector('[data-f=clock]'); if (c) c.value = e.target.value;
+});
+insp.addEventListener('pointerup', () => { if (insp._dragging) { insp._dragging = false; render(); } });
+insp.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const n = byId([...sel][0]);
+  if (b.dataset.variant) { commit(); n.variant = b.dataset.variant; render(); }
+  else if (b.dataset.purity) { commit(); n.purity = b.dataset.purity; render(); }
+  else if (b.dataset.sloop) { commit(); const v = +b.dataset.sloop; n.sloops = n.sloops === v ? v - 1 : v; render(); }
+  else if (b.dataset.i === 'del') deleteSel();
+  else if (b.dataset.i === 'delEdge') { commit(); S.edges = S.edges.filter(x => x.id !== selEdge); selEdge = null; render(); }
+  else if (b.dataset.i === 'dup') { copySel(); paste(40); }
+  else if (b.dataset.i === 'round') roundSel();
+  else if (b.dataset.i === 'balDown') balance(n, 'down');
+  else if (b.dataset.i === 'balUp') balance(n, 'up');
+});
+function changeRecipe(n, name) {
+  const old = RECIPES[n.recipe], nr = RECIPES[name]; if (!nr) return;
+  if (old.Machine !== nr.Machine) { const fresh = makeRecipeNode(name, 0, 0); n.variant = fresh.variant; n.purity = fresh.purity; n.sloops = 0; }
+  // keep the main output rate constant
+  const oldRate = (old.outs[0] || {}).rate, newRate = (nr.outs[0] || {}).rate;
+  if (oldRate && newRate && old.main === nr.main) n.count = n.count * oldRate / newRate;
+  n.recipe = name;
+  const ins = new Set(nr.ins.map(i => i.item)), outs = new Set(nr.outs.map(i => i.item));
+  S.edges = S.edges.filter(e => !((e.to === n.id && !ins.has(e.item)) || (e.from === n.id && !outs.has(e.item))));
+}
+function roundNode(n) {
+  if (n.type !== 'recipe') return;
+  const eff = n.count * n.clock; if (eff <= 0) return;
+  const k = Math.max(1, Math.ceil(eff / 2.5 - 1e-9));
+  const cnt = Math.max(k, Math.ceil(eff - 1e-9));
+  n.count = cnt; n.clock = eff / cnt;
+}
+function roundSel() { const ids = sel.size ? [...sel] : S.nodes.map(n => n.id); commit(); ids.forEach(id => roundNode(byId(id))); render(); }
+function balance(n, mode) {
+  if (n.type !== 'recipe') return;
+  const R = F.nodeR[n.id]; const k = n.count;
+  let factor = null;
+  if (mode === 'down') {
+    for (const o of R.outs) {
+      const P = F.ports[n.id + '>' + o.item]; if (!P.conn || o.rate <= 0) continue;
+      // demand of connected consumers that is not covered by other suppliers
+      let demand = 0, others = 0; const seen = new Set();
+      S.edges.filter(e => e.from === n.id && e.item === o.item).forEach(e => { const C = F.ports[e.to + '<' + e.item]; if (!C.sink) demand += C.base; else if (byId(e.to).target) demand += +byId(e.to).target; });
+      S.edges.filter(e => e.item === o.item && e.from !== n.id && S.edges.some(x => x.from === n.id && x.to === e.to && x.item === o.item)).forEach(e => { if (seen.has(e.from)) return; seen.add(e.from); others += F.ports[e.from + '>' + e.item].flow; });
+      const need = Math.max(0, demand - others);
+      const f = need / o.rate; factor = factor == null ? f : Math.max(factor, f);
+    }
+  } else {
+    for (const i of R.ins) {
+      const P = F.ports[n.id + '<' + i.item]; if (!P.conn || i.rate <= 0) continue;
+      let supply = 0, otherDemand = 0; const seenF = new Set(), seenT = new Set();
+      S.edges.filter(e => e.to === n.id && e.item === i.item).forEach(e => { if (seenF.has(e.from)) return; seenF.add(e.from); supply += F.ports[e.from + '>' + e.item].flow; });
+      S.edges.filter(e => e.item === i.item && seenF.has(e.from) && e.to !== n.id).forEach(e => { if (seenT.has(e.to)) return; seenT.add(e.to); const C = F.ports[e.to + '<' + e.item]; if (!C.sink) otherDemand += C.base; });
+      const f = Math.max(0, supply - otherDemand) / i.rate; factor = factor == null ? f : Math.min(factor, f);
+    }
+  }
+  if (factor == null) return;
+  commit(); n.count = Math.max(0, k * factor); render();
+}
+
+/* =====================================================================
+   PALETTE (add machine / auto-connect)
+   ===================================================================== */
+const pal = $('#palette'), palIn = $('#paletteSearch'), palList = $('#paletteList');
+let palCtx = null, palItems = [], palIdx = 0;
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function openPalette(clientX, clientY, ctx = {}) {
+  palCtx = { ...ctx, wx: (clientX - canvas.getBoundingClientRect().left - S.view.x) / S.view.z, wy: (clientY - canvas.getBoundingClientRect().top - S.view.y) / S.view.z };
+  pal.hidden = false;
+  palIn.placeholder = t('searchRecipe'); palIn.value = ''; palIdx = 0; fillPalette();
+  pal.style.left = Math.max(10, Math.min(clientX, innerWidth - 430)) + 'px';
+  pal.style.top = Math.max(60, Math.min(clientY, innerHeight - 490)) + 'px';
+  palIn.focus();
+}
+function closePalette() { pal.hidden = true; palCtx = null; if (drag && drag.kind === 'wire') { drag = null; renderEdges(); } }
+function fillPalette() {
+  const q = norm(palIn.value.trim());
+  const c = palCtx || {};
+  let entries = [];
+  const recipeOk = r => {
+    if (c.item) { if (c.dir === 'out' && !r.ins.some(i => i.item === c.item)) return false; if (c.dir === 'in' && !r.outs.some(i => i.item === c.item)) return false; }
+    if (!q) return true;
+    return norm(tn(r.Name) + ' ' + r.Name + ' ' + tn(r.Machine) + ' ' + r.outs.map(o => tn(o.item) + ' ' + o.item).join(' ')).includes(q);
+  };
+  if (c.item) {
+    entries.push(c.dir === 'out' ? { kind: 'sink', item: c.item } : { kind: 'source', item: c.item });
+  }
+  let recs = RECIPE_LIST.filter(recipeOk);
+  recs.sort((a, b) => (!!a.Alternate - !!b.Alternate) || (!!a.Ficsmas - !!b.Ficsmas) || (q && (norm(tn(a.Name)).startsWith(q) ? 0 : 1) - (norm(tn(b.Name)).startsWith(q) ? 0 : 1)) || a.Tier.localeCompare(b.Tier, undefined, { numeric: true }));
+  entries.push(...recs.slice(0, 120).map(r => ({ kind: 'recipe', r })));
+  if (!c.item && q) {
+    const its = ITEMS.filter(i => norm(tn(i) + ' ' + i).includes(q)).slice(0, 6);
+    its.forEach(i => entries.push({ kind: 'source', item: i }, { kind: 'sink', item: i }));
+  }
+  palItems = entries; palIdx = Math.min(palIdx, entries.length - 1);
+  palList.innerHTML = entries.map((e, i) => {
+    if (e.kind === 'recipe') {
+      const r = e.r;
+      const io = `${r.ins.map(x => img(x.item)).join('')}${r.ins.length ? ' → ' : ''}${r.outs.map(x => img(x.item)).join('')}`;
+      return `<div class="pi${i === palIdx ? ' act' : ''}" data-i="${i}">${img(r.main, 'main')}<div class="tt"><div class="nm">${esc(tn(r.Name))}</div><div class="sb">${esc(tn(r.Machine))} · ${io}</div></div>${r.Alternate ? `<span class="tag alt">${t('alt')}</span>` : ''}${r.Ficsmas ? '<span class="tag">FICSMAS</span>' : ''}</div>`;
+    }
+    return `<div class="pi${i === palIdx ? ' act' : ''}" data-i="${i}">${img(e.item, 'main')}<div class="tt"><div class="nm">${esc(tn(e.item))}</div><div class="sb">${e.kind === 'source' ? t('sourceOf') : t('sinkOf')} ${esc(tn(e.item))}</div></div><span class="tag">${e.kind === 'source' ? t('source') : t('sink')}</span></div>`;
+  }).join('');
+  const a = palList.querySelector('.act'); if (a) a.scrollIntoView({ block: 'nearest' });
+}
+palIn.addEventListener('input', () => { palIdx = 0; fillPalette(); });
+palIn.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') { palIdx = Math.min(palItems.length - 1, palIdx + 1); fillPalette(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { palIdx = Math.max(0, palIdx - 1); fillPalette(); e.preventDefault(); }
+  else if (e.key === 'Enter') { pickPalette(palIdx); e.preventDefault(); }
+  else if (e.key === 'Escape') { closePalette(); e.preventDefault(); }
+  e.stopPropagation();
+});
+palList.addEventListener('pointerdown', e => { const p = e.target.closest('.pi'); if (p) { e.preventDefault(); pickPalette(+p.dataset.i); } });
+palList.addEventListener('pointermove', e => { const p = e.target.closest('.pi'); if (p && +p.dataset.i !== palIdx) { palIdx = +p.dataset.i; $$('.pi', palList).forEach(x => x.classList.toggle('act', +x.dataset.i === palIdx)); } });
+function pickPalette(i) {
+  const e = palItems[i]; if (!e || !palCtx) return;
+  const c = palCtx; commit();
+  let x = c.wx, y = c.wy;
+  let n;
+  if (e.kind === 'recipe') n = makeRecipeNode(e.r.Name, 0, 0);
+  else if (e.kind === 'source') n = { id: uid('n'), type: 'source', item: e.item, rate: 60, x: 0, y: 0 };
+  else n = { id: uid('n'), type: 'sink', item: e.item, target: null, x: 0, y: 0 };
+  if (c.item) {
+    // size the new node so it matches the dragged port's rate
+    const rate = c.rate || 0;
+    const R = nodeRates(n);
+    if (c.dir === 'out') { // new node consumes
+      if (n.type === 'recipe') { const inn = R.ins.find(p => p.item === c.item); if (inn && rate) n.count = rate / inn.rate; }
+      x = c.wx + 10; y = c.wy - HEAD - 4 - ROW / 2;
+    } else {
+      if (n.type === 'recipe') { const o = R.outs.find(p => p.item === c.item); if (o && rate) n.count = rate / o.rate; }
+      else if (n.type === 'source') n.rate = rate || 60;
+      x = c.wx - W - 10; y = c.wy - HEAD - 4 - ROW / 2;
+    }
+  } else { x -= W / 2; y -= 20; }
+  if (snap) { x = Math.round(x / 20) * 20; y = Math.round(y / 20) * 20; }
+  n.x = x; n.y = y;
+  S.nodes.push(n);
+  if (c.item) S.edges.push(c.dir === 'out' ? { id: uid('e'), from: c.node, to: n.id, item: c.item } : { id: uid('e'), from: n.id, to: c.node, item: c.item });
+  sel = new Set([n.id]); selEdge = null;
+  pal.hidden = true; palCtx = null; drag = null;
+  render();
+}
+
+/* =====================================================================
+   CANVAS INTERACTION
+   ===================================================================== */
+let drag = null, spaceDown = false, mouse = { x: 0, y: 0 };
+const toWorld = (cx, cy) => { const r = canvas.getBoundingClientRect(); return { x: (cx - r.left - S.view.x) / S.view.z, y: (cy - r.top - S.view.y) / S.view.z }; };
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  if (!pal.hidden) closePalette();
+  const portEl = e.target.closest('.port');
+  const nodeEl = e.target.closest('.node');
+  const edgeEl = e.target.closest('[data-edge]');
+  if (e.button === 1 || e.button === 2 || spaceDown) {
+    drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: S.view.x, vy: S.view.y }; canvas.classList.add('panning');
+  } else if (portEl) {
+    const [id, dir, item] = portEl.dataset.port.split('|');
+    const n = byId(id); const P = F.ports[id + (dir === 'in' ? '<' : '>') + item];
+    const p = portPos(n, dir, P.i);
+    drag = { kind: 'wire', node: id, dir, item, p, m: p, rate: dir === 'out' ? Math.max(P.surplus || 0, P.conn ? 0 : P.flow) || P.flow : Math.max(0, P.base - (P.recv || 0)) || P.base };
+    $$('.port').forEach(el => { const [i2, d2, it2] = el.dataset.port.split('|'); if (!(it2 === item && d2 !== dir && i2 !== id)) el.classList.add('dim'); });
+  } else if (nodeEl) {
+    const id = nodeEl.dataset.id;
+    if (e.shiftKey || e.metaKey || e.ctrlKey) { sel.has(id) ? sel.delete(id) : sel.add(id); selEdge = null; render(); return; }
+    if (!sel.has(id)) { sel = new Set([id]); selEdge = null; render(); }
+    if (e.target.closest('.nh') || true) {
+      const w = toWorld(e.clientX, e.clientY);
+      drag = { kind: 'move', start: w, orig: [...sel].map(i => { const n = byId(i); return { id: i, x: n.x, y: n.y }; }), moved: false };
+    }
+  } else if (edgeEl) {
+    selEdge = edgeEl.dataset.edge; sel.clear(); render();
+  } else {
+    const r = canvas.getBoundingClientRect();
+    drag = { kind: 'box', sx: e.clientX - r.left, sy: e.clientY - r.top, add: e.shiftKey, base: new Set(sel) };
+    if (!e.shiftKey) { sel.clear(); selEdge = null; }
+  }
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  mouse = { x: e.clientX, y: e.clientY };
+  if (!drag) return;
+  if (drag.kind === 'pan') { S.view.x = drag.vx + e.clientX - drag.sx; S.view.y = drag.vy + e.clientY - drag.sy; applyView(); }
+  else if (drag.kind === 'move') {
+    const w = toWorld(e.clientX, e.clientY);
+    let dx = w.x - drag.start.x, dy = w.y - drag.start.y;
+    if (!drag.moved && Math.hypot(dx, dy) * S.view.z < 3) return;
+    if (!drag.moved) { drag.moved = true; commit(); }
+    for (const o of drag.orig) { const n = byId(o.id); let x = o.x + dx, y = o.y + dy; if (snap) { x = Math.round(x / 20) * 20; y = Math.round(y / 20) * 20; } n.x = x; n.y = y; }
+    moveNodesDom(drag.orig.map(o => o.id));
+  } else if (drag.kind === 'wire') {
+    drag.m = toWorld(e.clientX, e.clientY);
+    $$('.port.hot').forEach(x => x.classList.remove('hot'));
+    const tgt = document.elementFromPoint(e.clientX, e.clientY)?.closest('.port:not(.dim)'); if (tgt) tgt.classList.add('hot');
+    renderEdges();
+  } else if (drag.kind === 'box') {
+    const r = canvas.getBoundingClientRect(); const x = e.clientX - r.left, y = e.clientY - r.top;
+    const m = $('#marquee'); m.hidden = false;
+    const x0 = Math.min(x, drag.sx), y0 = Math.min(y, drag.sy), x1 = Math.max(x, drag.sx), y1 = Math.max(y, drag.sy);
+    Object.assign(m.style, { left: x0 + 'px', top: y0 + 'px', width: x1 - x0 + 'px', height: y1 - y0 + 'px' });
+    const a = { x: (x0 - S.view.x) / S.view.z, y: (y0 - S.view.y) / S.view.z }, b = { x: (x1 - S.view.x) / S.view.z, y: (y1 - S.view.y) / S.view.z };
+    sel = new Set(drag.add ? drag.base : []);
+    for (const n of S.nodes) { const h = HEAD + nodeRows(n) * ROW + 40; if (n.x < b.x && n.x + W > a.x && n.y < b.y && n.y + h > a.y) sel.add(n.id); }
+    $$('.node', nodesEl).forEach(el => el.classList.toggle('sel', sel.has(el.dataset.id)));
+  }
+});
+canvas.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const d = drag;
+  canvas.classList.remove('panning');
+  if (d.kind === 'pan') { drag = null; save(); }
+  else if (d.kind === 'move') { drag = null; if (d.moved) render(); }
+  else if (d.kind === 'box') { drag = null; $('#marquee').hidden = true; render(); }
+  else if (d.kind === 'wire') {
+    $$('.port').forEach(x => x.classList.remove('dim', 'hot'));
+    const tgt = document.elementFromPoint(e.clientX, e.clientY)?.closest('.port');
+    if (tgt) {
+      const [id, dir, item] = tgt.dataset.port.split('|');
+      if (item === d.item && dir !== d.dir && id !== d.node) {
+        const from = d.dir === 'out' ? d.node : id, to = d.dir === 'out' ? id : d.node;
+        if (!S.edges.some(x => x.from === from && x.to === to && x.item === item)) { commit(); S.edges.push({ id: uid('e'), from, to, item }); }
+      }
+      drag = null; render();
+    } else if (Math.hypot(d.m.x - d.p.x, d.m.y - d.p.y) * S.view.z > 20) {
+      openPalette(e.clientX, e.clientY, { node: d.node, dir: d.dir, item: d.item, rate: d.rate });
+    } else { drag = null; renderEdges(); }
+  }
+});
+canvas.addEventListener('dblclick', e => { if (e.target.closest('.node')) return; openPalette(e.clientX, e.clientY); });
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const zoomish = e.ctrlKey || (e.deltaMode === 1) || (e.deltaX === 0 && Number.isInteger(e.deltaY) && Math.abs(e.deltaY) >= 50);
+  if (zoomish) {
+    const r = canvas.getBoundingClientRect(); const cx = e.clientX - r.left, cy = e.clientY - r.top;
+    const k = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
+    const z = Math.min(2.5, Math.max(0.12, S.view.z * k));
+    S.view.x = cx - (cx - S.view.x) * z / S.view.z; S.view.y = cy - (cy - S.view.y) * z / S.view.z; S.view.z = z;
+  } else { S.view.x -= e.deltaX; S.view.y -= e.deltaY; }
+  applyView(); save();
+}, { passive: false });
+
+function fitView() {
+  if (!S.nodes.length) { S.view = { x: 80, y: 60, z: 1 }; applyView(); return; }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const n of S.nodes) { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + W); y1 = Math.max(y1, n.y + HEAD + nodeRows(n) * ROW + 40); }
+  const r = canvas.getBoundingClientRect(); const pad = 60;
+  const z = Math.min(1.2, Math.max(0.12, Math.min((r.width - pad * 2) / (x1 - x0), (r.height - pad * 2) / (y1 - y0))));
+  S.view = { z, x: (r.width - (x1 - x0) * z) / 2 - x0 * z, y: (r.height - (y1 - y0) * z) / 2 - y0 * z };
+  applyView(); save();
+}
+
+/* clipboard */
+let clip = null;
+function copySel() {
+  if (!sel.size) return;
+  const nodes = S.nodes.filter(n => sel.has(n.id)).map(n => ({ ...n }));
+  const edges = S.edges.filter(e => sel.has(e.from) && sel.has(e.to)).map(e => ({ ...e }));
+  clip = { nodes, edges }; toast(`${nodes.length} ${t('copied')}`);
+}
+function paste(offset = 40) {
+  if (!clip) return; commit();
+  const map = {}; const ns = [];
+  for (const n of clip.nodes) { const c = { ...n, id: uid('n'), x: n.x + offset, y: n.y + offset }; map[n.id] = c.id; ns.push(c); }
+  S.nodes.push(...ns);
+  for (const e of clip.edges) S.edges.push({ ...e, id: uid('e'), from: map[e.from], to: map[e.to] });
+  clip = { nodes: ns.map(n => ({ ...n })), edges: clip.edges.map(e => ({ ...e, from: map[e.from], to: map[e.to] })) };
+  sel = new Set(ns.map(n => n.id)); selEdge = null; render();
+}
+function deleteSel() {
+  if (selEdge) { commit(); S.edges = S.edges.filter(x => x.id !== selEdge); selEdge = null; render(); return; }
+  if (!sel.size) return; commit();
+  S.nodes = S.nodes.filter(n => !sel.has(n.id)); S.edges = S.edges.filter(e => !sel.has(e.from) && !sel.has(e.to)); sel.clear(); render();
+}
+
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,select,textarea')) return;
+  if (!$('#modal').hidden) { if (e.key === 'Escape') closeModal(); return; }
+  const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
+  if (k === ' ') { spaceDown = true; e.preventDefault(); return; }
+  if (mod && k === 'z') { e.shiftKey ? redo() : undo(); e.preventDefault(); }
+  else if (mod && k === 'y') { redo(); e.preventDefault(); }
+  else if (mod && k === 'c') { copySel(); e.preventDefault(); }
+  else if (mod && k === 'x') { copySel(); deleteSel(); e.preventDefault(); }
+  else if (mod && k === 'v') { paste(); e.preventDefault(); }
+  else if (mod && k === 'd') { copySel(); paste(40); e.preventDefault(); }
+  else if (mod && k === 'a') { sel = new Set(S.nodes.map(n => n.id)); render(); e.preventDefault(); }
+  else if (mod) return;
+  else if (k === 'delete' || k === 'backspace') { deleteSel(); e.preventDefault(); }
+  else if (k === 'escape') { sel.clear(); selEdge = null; render(); }
+  else if (k === 'f') fitView();
+  else if (k === 'r') roundSel();
+  else if (k === 'p') openPlanner();
+  else if (k === 'g') toggleSnap();
+  else if (k === 'tab' || k === 'a') { openPalette(mouse.x || innerWidth / 2, mouse.y || innerHeight / 2); e.preventDefault(); }
+  else if (k === '?') openHelp();
+});
+document.addEventListener('keyup', e => { if (e.key === ' ') spaceDown = false; });
+function toggleSnap() { snap = !snap; localStorage.setItem('fp.snap', snap ? '1' : '0'); $('[data-act=snap]').classList.toggle('on', snap); }
+
+/* =====================================================================
+   LP SOLVER (two-phase simplex)
+   ===================================================================== */
+function simplex(c, rows, n) {
+  // rows: {a: Map(col->val), type: '<='|'>='|'=', b}
+  const R = rows.map(r => {
+    let a = r.a, b = r.b, type = r.type;
+    if (b < 0) { const na = new Map(); a.forEach((v, k) => na.set(k, -v)); a = na; b = -b; type = type === '<=' ? '>=' : type === '>=' ? '<=' : '='; }
+    if (type === '>=' && b === 0) { const na = new Map(); a.forEach((v, k) => na.set(k, -v)); a = na; type = '<='; }
+    return { a, b, type };
+  });
+  const m = R.length;
+  let nSl = 0, nAr = 0;
+  R.forEach(r => { if (r.type !== '=') nSl++; if (r.type !== '<=') nAr++; });
+  const N = n + nSl + nAr, artStart = n + nSl;
+  const T = []; const basis = new Int32Array(m);
+  let si = n, ai = artStart;
+  R.forEach((r, i) => {
+    const row = new Float64Array(N + 1);
+    r.a.forEach((v, k) => row[k] = v);
+    row[N] = r.b;
+    if (r.type === '<=') { row[si] = 1; basis[i] = si++; }
+    else if (r.type === '>=') { row[si++] = -1; row[ai] = 1; basis[i] = ai++; }
+    else { row[ai] = 1; basis[i] = ai++; }
+    T.push(row);
+  });
+  const pivot = (pr, pc) => {
+    const prow = T[pr]; const pv = prow[pc];
+    for (let j = 0; j <= N; j++) prow[j] /= pv;
+    for (let i = 0; i < m; i++) { if (i === pr) continue; const row = T[i]; const f = row[pc]; if (Math.abs(f) < 1e-14) continue; for (let j = 0; j <= N; j++) row[j] -= f * prow[j]; }
+    basis[pr] = pc;
+  };
+  const run = (obj, allowCol) => {
+    for (let it = 0; it < 20000; it++) {
+      const bland = it > 3000;
+      let pc = -1, best = -1e-9;
+      for (let j = 0; j < N; j++) { if (!allowCol(j)) continue; if (obj[j] < best) { pc = j; best = obj[j]; if (bland) break; } }
+      if (pc < 0) return true;
+      let pr = -1, br = Infinity;
+      for (let i = 0; i < m; i++) { const v = T[i][pc]; if (v > 1e-9) { const q = T[i][N] / v; if (q < br - 1e-12 || (bland && Math.abs(q - br) < 1e-12 && basis[i] < basis[pr])) { br = q; pr = i; } } }
+      if (pr < 0) return false; // unbounded
+      const f = obj[pc]; const prow = T[pr];
+      pivot(pr, pc);
+      for (let j = 0; j <= N; j++) obj[j] -= f * prow[j];
+    }
+    return false;
+  };
+  // phase 1
+  if (nAr) {
+    const obj = new Float64Array(N + 1);
+    for (let j = artStart; j < N; j++) obj[j] = 1;
+    for (let i = 0; i < m; i++) if (basis[i] >= artStart) for (let j = 0; j <= N; j++) obj[j] -= T[i][j];
+    run(obj, () => true);
+    if (-obj[N] > 1e-6) return null;
+    for (let i = 0; i < m; i++) if (basis[i] >= artStart) { for (let j = 0; j < artStart; j++) if (Math.abs(T[i][j]) > 1e-9) { pivot(i, j); break; } }
+  }
+  const obj = new Float64Array(N + 1);
+  for (let j = 0; j < n; j++) obj[j] = c[j];
+  for (let i = 0; i < m; i++) { const cb = basis[i] < n ? c[basis[i]] : 0; if (cb) for (let j = 0; j <= N; j++) obj[j] -= cb * T[i][j]; }
+  if (!run(obj, j => j < artStart)) return null;
+  const x = new Float64Array(n);
+  for (let i = 0; i < m; i++) if (basis[i] < n) x[basis[i]] = T[i][N];
+  return x;
+}
+
+/* =====================================================================
+   PLANNER
+   ===================================================================== */
+let PL = Object.assign({ targets: [{ item: 'Reinforced Iron Plate', rate: 10 }], avail: [], alts: [], conv: false, ficsmas: false, extract: false, miner: 'Miner Mk.2', round: false, goal: 'res', place: 'replace' }, JSON.parse(localStorage.getItem('fp.planner') || '{}'));
+const savePL = () => localStorage.setItem('fp.planner', JSON.stringify(PL));
+let plResult = null;
+
+function computePlan() {
+  const targets = PL.targets.filter(x => x.item && x.rate > 0);
+  if (!targets.length) return { error: t('plNoTarget') };
+  const alts = new Set(PL.alts);
+  const recipes = RECIPE_LIST.filter(r => !EXTRACT.has(r.Machine) && r.outs.length && !isGenRecipe(r) && r.Machine !== 'Space Elevator' && r.Machine !== 'FICSMAS Gift Tree'
+    && (!r.Ficsmas || PL.ficsmas) && (!r.Alternate || alts.has(r.Name)) && (PL.conv || !(r.Machine === 'Converter' && r.outs.some(o => RAW.has(o.item)))));
+  const producible = new Set(recipes.flatMap(r => r.outs.map(o => o.item)));
+  const items = new Set([...recipes.flatMap(r => [...r.ins, ...r.outs].map(p => p.item)), ...targets.map(x => x.item)]);
+  const cols = []; // {kind, recipe|item, cost}
+  const powOf = r => { const m = MACH[r.Machine] || {}; const p = frac(r.AveragePower) ?? frac(m.AveragePower) ?? 0; return Math.max(0, -p); };
+  for (const r of recipes) {
+    const cost = PL.goal === 'mach' ? 1 : PL.goal === 'pow' ? powOf(r) / 10 + 0.01 : 0.002 + powOf(r) * 1e-5;
+    cols.push({ kind: 'recipe', r, cost });
+  }
+  for (const it of items) {
+    if (RAW.has(it)) { const w = it === 'Water' ? 1e-5 : 1000 / (RAW_LIMIT[it] || 10000); cols.push({ kind: 'import', item: it, cost: PL.goal === 'res' ? w : w * 0.05 }); }
+    else cols.push({ kind: 'import', item: it, cost: producible.has(it) ? 2000 : 100 });
+  }
+  const capRows = [];
+  for (const a of PL.avail) { if (!a.item || !(a.rate > 0)) continue; items.add(a.item); const ci = cols.length; cols.push({ kind: 'avail', item: a.item, cost: 0 }); capRows.push({ a: new Map([[ci, 1]]), type: '<=', b: +a.rate }); }
+  const itemIdx = {}; [...items].forEach((it, i) => itemIdx[it] = i);
+  const rows = [...items].map(it => ({ a: new Map(), type: '>=', b: 0, item: it }));
+  targets.forEach(x => rows[itemIdx[x.item]].b += +x.rate);
+  cols.forEach((c, j) => {
+    if (c.kind === 'recipe') { c.r.ins.forEach(p => { const m = rows[itemIdx[p.item]].a; m.set(j, (m.get(j) || 0) - p.rate); }); c.r.outs.forEach(p => { const m = rows[itemIdx[p.item]].a; m.set(j, (m.get(j) || 0) + p.rate); }); }
+    else rows[itemIdx[c.item]].a.set(j, 1);
+  });
+  const x = simplex(cols.map(c => c.cost), [...rows, ...capRows], cols.length);
+  if (!x) return { error: t('plInfeasible') };
+  const res = { recipes: [], imports: {}, targets, cols, x };
+  cols.forEach((c, j) => { const v = x[j]; if (v < 1e-7) return; if (c.kind === 'recipe') res.recipes.push({ r: c.r, count: v }); else res.imports[c.item] = (res.imports[c.item] || 0) + v; });
+  // stats
+  let power = 0, machines = 0;
+  res.recipes.forEach(o => { const n = makeRecipeNode(o.r.Name, 0, 0, { count: o.count }); if (PL.round) roundNode(n); power += nodePower(n); machines += Math.ceil(n.count - 1e-9); });
+  res.power = power; res.machines = machines;
+  return res;
+}
+
+function buildFromPlan(res) {
+  const newNodes = [], newEdges = [];
+  const mk = n => { newNodes.push(n); return n; };
+  // recipe nodes
+  for (const o of res.recipes) { const n = mk(makeRecipeNode(o.r.Name, 0, 0, { count: o.count })); if (PL.round) roundNode(n); }
+  // imports
+  for (const [item, amt] of Object.entries(res.imports)) {
+    if (PL.extract && RAW.has(item)) {
+      const rn = EXTRACT_RECIPE[item] || item; const r = RECIPES[rn];
+      if (r) { const n = makeRecipeNode(rn, 0, 0); if (MULTI[r.Machine] && MULTI[r.Machine].Machines) n.variant = PL.miner; const per = nodeRates(n).outs[0].rate; n.count = amt / per; if (PL.round) roundNode(n); mk(n); continue; }
+    }
+    mk({ id: uid('n'), type: 'source', item, rate: +amt.toFixed(6), x: 0, y: 0 });
+  }
+  // targets
+  for (const tg of res.targets) mk({ id: uid('n'), type: 'sink', item: tg.item, target: +tg.rate, x: 0, y: 0 });
+  // match producers/consumers per item
+  const prod = {}, cons = {};
+  for (const n of newNodes) { const R = nodeRates(n); R.outs.forEach(p => (prod[p.item] ||= []).push({ n, rem: p.rate })); R.ins.forEach(p => { if (p.rate > 0) (cons[p.item] ||= []).push({ n, rem: p.rate }); }); }
+  for (const item of Object.keys(prod)) {
+    const P = prod[item], C = cons[item] || [];
+    let i = 0;
+    for (const c of C) {
+      while (c.rem > 1e-6 && i < P.length) {
+        const q = Math.min(P[i].rem, c.rem);
+        if (q > 1e-9 && P[i].n !== c.n) { if (!newEdges.some(e => e.from === P[i].n.id && e.to === c.n.id && e.item === item)) newEdges.push({ id: uid('e'), from: P[i].n.id, to: c.n.id, item }); }
+        P[i].rem -= q; c.rem -= q; if (P[i].rem <= 1e-6) i++;
+      }
+    }
+    // leftover producers -> surplus sink
+    const left = P.filter(p => p.rem > 1e-4 * Math.max(1, nodeRates(p.n).outs.find(o => o.item === item).rate));
+    if (left.length) {
+      const sinkExisting = newNodes.find(n => n.type === 'sink' && n.item === item);
+      const s = sinkExisting || mk({ id: uid('n'), type: 'sink', item, target: null, kind: 'surplus', x: 0, y: 0 });
+      left.forEach(p => { if (!newEdges.some(e => e.from === p.n.id && e.to === s.id)) newEdges.push({ id: uid('e'), from: p.n.id, to: s.id, item }); });
+    }
+  }
+  layout(newNodes, newEdges);
+  return { nodes: newNodes, edges: newEdges };
+}
+
+function layout(nodes, edges) {
+  const ids = new Set(nodes.map(n => n.id));
+  const preds = {}, succs = {};
+  nodes.forEach(n => { preds[n.id] = new Set(); succs[n.id] = new Set(); });
+  edges.forEach(e => { if (ids.has(e.from) && ids.has(e.to)) { preds[e.to].add(e.from); succs[e.from].add(e.to); } });
+  // longest path from sources, cycle-safe via DFS ordering
+  const depth = {}; nodes.forEach(n => depth[n.id] = 0);
+  const order = []; const state = {};
+  const visit = id => { if (state[id] === 2) return; if (state[id] === 1) return; state[id] = 1; preds[id].forEach(visit); state[id] = 2; order.push(id); };
+  nodes.forEach(n => visit(n.id));
+  const pos = {}; order.forEach((id, i) => pos[id] = i);
+  for (const id of order) { let d = 0; preds[id].forEach(p => { if (pos[p] < pos[id]) d = Math.max(d, depth[p] + 1); }); depth[id] = d; }
+  const maxD = Math.max(0, ...nodes.map(n => depth[n.id]));
+  nodes.forEach(n => { if (n.type === 'sink') depth[n.id] = maxD + (nodes.some(m => m.type === 'recipe' && depth[m.id] === maxD) ? 1 : 0); });
+  // pull sources right next to their first consumer
+  nodes.forEach(n => { if (n.type === 'source' || (n.type === 'recipe' && !preds[n.id].size)) { let d = Infinity; succs[n.id].forEach(s => d = Math.min(d, depth[s] - 1)); if (isFinite(d) && d >= 0) depth[n.id] = d; } });
+  const cols = {}; nodes.forEach(n => (cols[depth[n.id]] ||= []).push(n));
+  const keys = Object.keys(cols).map(Number).sort((a, b) => a - b);
+  const h = n => HEAD + nodeRows(n) * ROW + 8 + (n.type === 'recipe' ? 28 : 2);
+  const yc = {};
+  const place = col => { let y = 0; col.forEach(n => { yc[n.id] = y + h(n) / 2; y += h(n) + 36; }); const off = y / 2; col.forEach(n => yc[n.id] -= off); };
+  keys.forEach(k => place(cols[k]));
+  for (let pass = 0; pass < 6; pass++) {
+    const dirKeys = pass % 2 ? [...keys].reverse() : keys;
+    for (const k of dirKeys) {
+      const nb = pass % 2 ? succs : preds;
+      cols[k].forEach(n => { const ns = [...nb[n.id]]; n._b = ns.length ? ns.reduce((a, i) => a + yc[i], 0) / ns.length : yc[n.id]; });
+      cols[k].sort((a, b) => a._b - b._b);
+      place(cols[k]);
+    }
+  }
+  keys.forEach((k, ci) => cols[k].forEach(n => { n.x = ci * (W + 130); n.y = Math.round((yc[n.id] - h(n) / 2) / 20) * 20; delete n._b; }));
+}
+
+/* ---------- modal plumbing ---------- */
+const modal = $('#modal'), mbox = $('#modalBox');
+function closeModal() { modal.hidden = true; mbox.innerHTML = ''; }
+modal.addEventListener('pointerdown', e => { if (e.target === modal) closeModal(); });
+
+function itemRow(list, i, kind) {
+  const x = list[i];
+  return `<div class="tgt" data-kind="${kind}" data-i="${i}">${x.item ? img(x.item) : '<span></span>'}<input class="inp" list="itemList" placeholder="${t('itemPh')}" data-pf="item" value="${x.item ? esc(tn(x.item)) : ''}"><input class="inp" type="number" min="0" step="any" data-pf="rate" value="${x.rate ?? ''}"><button class="xbtn" data-pa="rm" aria-label="${t('del')}">✕</button></div>`;
+}
+function altListHTML(filter = '') {
+  const q = norm(filter);
+  const alts = RECIPE_LIST.filter(r => r.Alternate && (!q || norm(tn(r.Name) + ' ' + r.Name + ' ' + r.outs.map(o => tn(o.item)).join(' ')).includes(q)));
+  alts.sort((a, b) => tn(a.main).localeCompare(tn(b.main), lang) || tn(a.Name).localeCompare(tn(b.Name), lang));
+  const on = new Set(PL.alts);
+  return alts.map(r => `<label class="alti"><input type="checkbox" data-alt="${esc(r.Name)}"${on.has(r.Name) ? ' checked' : ''}>${img(r.main)}<span class="rec">${esc(tn(r.Name))}</span><span class="io">${r.ins.map(i => img(i.item)).join('')}→${r.outs.map(i => img(i.item)).join('')}</span></label>`).join('');
+}
+function openPlanner() {
+  ensureItemList(); closePalette(); plResult = null;
+  modal.hidden = false;
+  mbox.innerHTML = `<div class="mh"><img src="ui/numbers.png" class="inv" width="22" alt=""><h2>${t('plTitle')}</h2><button class="btn x" data-pa="close">${t('close')}</button></div>
+  <div class="mb"><div>
+    <div class="sec" style="padding:0 0 12px;border:0"><h3>${t('plTargets')}</h3><div id="plT"></div><button class="btn" data-pa="addT"><img src="ui/add.png" alt="">${t('plAddTarget')}</button></div>
+    <div class="sec" style="padding:12px 0;border-top:1px solid var(--line);border-bottom:0"><h3>${t('plAvail')}</h3><p class="muted" style="margin:0 0 8px;font-size:12px">${t('plAvailHelp')}</p><div id="plA"></div><button class="btn" data-pa="addA"><img src="ui/add.png" alt="">${t('plAddAvail')}</button></div>
+    <div class="sec checks" style="padding:12px 0;border-top:1px solid var(--line);border-bottom:0"><h3>${t('plOptions')}</h3>
+      <div class="field"><label>${t('plGoal')}</label><div class="chips">${['res', 'mach', 'pow'].map(g => `<button class="chip${PL.goal === g ? ' on' : ''}" data-goal="${g}">${t(g === 'res' ? 'plGoalRes' : g === 'mach' ? 'plGoalMach' : 'plGoalPow')}</button>`).join('')}</div></div>
+      <label><input type="checkbox" data-opt="round"${PL.round ? ' checked' : ''}>${t('plRound')}</label>
+      <label><input type="checkbox" data-opt="extract"${PL.extract ? ' checked' : ''}>${t('plExtract')}</label>
+      <div class="chips" style="margin:2px 0 6px 24px">${MULTI.Miner.Machines.map(m => `<button class="chip${PL.miner === m.Name ? ' on' : ''}" data-miner="${esc(m.Name)}">${esc(tn(m.Name))}</button>`).join('')}</div>
+      <label><input type="checkbox" data-opt="conv"${PL.conv ? ' checked' : ''}>${t('plConv')}</label>
+      <label><input type="checkbox" data-opt="ficsmas"${PL.ficsmas ? ' checked' : ''}>${t('plFicsmas')}</label>
+    </div>
+  </div><div>
+    <h3 style="margin:0 0 8px;font:600 13px var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--orange);display:flex;align-items:center;gap:8px">${t('plAlts')}<span class="muted" id="altCount" style="margin-left:auto"></span></h3>
+    <div style="display:flex;gap:6px;margin-bottom:6px"><input class="inp" id="altQ" placeholder="${t('searchAlt')}"><button class="btn" data-pa="altAll">${t('all')}</button><button class="btn" data-pa="altNone">${t('noneBtn')}</button></div>
+    <div class="altlist" id="altList">${altListHTML()}</div>
+    <div id="plRes"></div>
+  </div></div>
+  <div class="mf"><div class="chips">${['replace', 'append'].map(p => `<button class="chip${PL.place === p ? ' on' : ''}" data-place="${p}">${t(p === 'replace' ? 'plReplace' : 'plAppend')}</button>`).join('')}</div><span class="grow"></span>
+    <button class="btn" data-pa="compute">${t('plCompute')}</button><button class="btn primary" data-pa="place">${t('plPlace')}</button></div>`;
+  drawPlRows(); updAltCount();
+  if (PL.targets.some(x => x.item)) showPlanResult();
+}
+function drawPlRows() {
+  $('#plT').innerHTML = PL.targets.map((_, i) => itemRow(PL.targets, i, 'targets')).join('');
+  $('#plA').innerHTML = PL.avail.map((_, i) => itemRow(PL.avail, i, 'avail')).join('');
+}
+function updAltCount() { const c = $('#altCount'); if (c) c.textContent = `${PL.alts.length} / ${RECIPE_LIST.filter(r => r.Alternate).length}`; }
+function showPlanResult() {
+  plResult = computePlan(); const box = $('#plRes'); if (!box) return;
+  if (plResult.error) { box.innerHTML = `<div class="result bad">${esc(plResult.error)}</div>`; return; }
+  const raw = Object.entries(plResult.imports).sort((a, b) => b[1] - a[1]);
+  box.innerHTML = `<div class="result"><h3 style="margin:0 0 6px;font:600 13px var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--orange)">${t('plResult')}</h3>
+    <div class="kv"><span class="k">${t('machines')}</span><span class="v">${plResult.machines}</span></div>
+    <div class="kv"><span class="k">${t('power')}</span><span class="v">${fmtMW(-plResult.power)}</span></div>
+    ${raw.map(([k, v]) => `<div class="kv">${img(k)}<span class="k ${RAW.has(k) ? '' : 'warnc'}">${esc(tn(k))}${RAW.has(k) ? '' : ' · ' + t('plImport')}</span><span class="v">${fmt(v)}<small>${t('perMin')}</small></span></div>`).join('')}</div>`;
+}
+let plTimer;
+const plLive = () => { clearTimeout(plTimer); plTimer = setTimeout(() => { savePL(); showPlanResult(); }, 250); };
+mbox.addEventListener('input', e => {
+  if (e.target.id === 'altQ') { $('#altList').innerHTML = altListHTML(e.target.value); return; }
+  const row = e.target.closest('.tgt'); if (!row) return;
+  const list = PL[row.dataset.kind], i = +row.dataset.i;
+  if (e.target.dataset.pf === 'rate') { list[i].rate = +e.target.value || 0; plLive(); }
+  else if (e.target.dataset.pf === 'item') { const it = itemFromLabel(e.target.value); if (it) { list[i].item = it; row.firstElementChild.outerHTML = img(it); plLive(); } }
+});
+mbox.addEventListener('change', e => {
+  if (e.target.dataset.alt) { const n = e.target.dataset.alt; PL.alts = e.target.checked ? [...new Set([...PL.alts, n])] : PL.alts.filter(x => x !== n); updAltCount(); plLive(); }
+  else if (e.target.dataset.opt) { PL[e.target.dataset.opt] = e.target.checked; plLive(); }
+});
+mbox.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const a = b.dataset.pa;
+  if (a === 'close') closeModal();
+  else if (a === 'addT') { PL.targets.push({ item: '', rate: 10 }); drawPlRows(); $$('#plT .tgt:last-child input')[0].focus(); }
+  else if (a === 'addA') { PL.avail.push({ item: '', rate: 60 }); drawPlRows(); $$('#plA .tgt:last-child input')[0].focus(); }
+  else if (a === 'rm') { const row = b.closest('.tgt'); PL[row.dataset.kind].splice(+row.dataset.i, 1); drawPlRows(); plLive(); }
+  else if (a === 'altAll' || a === 'altNone') { const q = norm($('#altQ').value); const vis = RECIPE_LIST.filter(r => r.Alternate && (!q || norm(tn(r.Name) + ' ' + r.Name + ' ' + r.outs.map(o => tn(o.item)).join(' ')).includes(q))).map(r => r.Name); PL.alts = a === 'altAll' ? [...new Set([...PL.alts, ...vis])] : PL.alts.filter(x => !vis.includes(x)); $('#altList').innerHTML = altListHTML($('#altQ').value); updAltCount(); plLive(); }
+  else if (b.dataset.goal) { PL.goal = b.dataset.goal; $$('[data-goal]', mbox).forEach(x => x.classList.toggle('on', x === b)); plLive(); }
+  else if (b.dataset.miner) { PL.miner = b.dataset.miner; $$('[data-miner]', mbox).forEach(x => x.classList.toggle('on', x === b)); plLive(); }
+  else if (b.dataset.place) { PL.place = b.dataset.place; $$('[data-place]', mbox).forEach(x => x.classList.toggle('on', x === b)); savePL(); }
+  else if (a === 'compute') { savePL(); showPlanResult(); }
+  else if (a === 'place') {
+    savePL(); showPlanResult(); if (!plResult || plResult.error) return;
+    commit();
+    const g = buildFromPlan(plResult);
+    if (PL.place === 'replace') { S.nodes = []; S.edges = []; }
+    else if (S.nodes.length) { const maxX = Math.max(...S.nodes.map(n => n.x + W)); const minY = Math.min(...S.nodes.map(n => n.y)); const gy = Math.min(...g.nodes.map(n => n.y)); g.nodes.forEach(n => { n.x += maxX + 200; n.y += minY - gy; }); }
+    S.nodes.push(...g.nodes); S.edges.push(...g.edges);
+    sel = new Set(g.nodes.map(n => n.id)); selEdge = null;
+    closeModal(); render(); fitView();
+  }
+});
+
+function openHelp() {
+  modal.hidden = false;
+  mbox.innerHTML = `<div class="mh"><img src="ui/help.png" class="inv" width="22" alt=""><h2>${t('helpTitle')}</h2><button class="btn x" data-pa="close">${t('close')}</button></div>
+  <div style="padding:18px;overflow:auto"><div class="help-grid">${t('h').map(([k, v]) => `<div>${k.split(' / ').map(s => `<kbd>${esc(s)}</kbd>`).join(' / ')}</div><div>${esc(v)}</div>`).join('')}</div>
+  <p class="muted" style="margin:18px 0 0">${esc(t('helpLegend'))}</p></div>`;
+}
+
+/* =====================================================================
+   TOOLBAR / MISC
+   ===================================================================== */
+let toastT;
+function toast(msg) { const el = $('#toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 1800); }
+const tip = $('#tooltip');
+document.addEventListener('pointerover', e => {
+  const b = e.target.closest('[data-tip]'); if (!b) { tip.hidden = true; return; }
+  tip.textContent = t(b.dataset.tip); tip.hidden = false;
+  const r = b.getBoundingClientRect(); tip.style.left = Math.min(r.left, innerWidth - 220) + 'px'; tip.style.top = r.bottom + 6 + 'px';
+});
+$('#topbar').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'planner') openPlanner();
+  else if (a === 'add') { const r = canvas.getBoundingClientRect(); openPalette(r.left + r.width / 2 - 210, r.top + 80); }
+  else if (a === 'undo') undo();
+  else if (a === 'redo') redo();
+  else if (a === 'round') roundSel();
+  else if (a === 'fit') fitView();
+  else if (a === 'snap') toggleSnap();
+  else if (a === 'new') { if (S.nodes.length && !confirm(t('confirmNew'))) return; commit(); S.nodes = []; S.edges = []; sel.clear(); selEdge = null; render(); }
+  else if (a === 'export') {
+    const blob = new Blob([JSON.stringify({ app: 'factory-planner', version: 1, nodes: S.nodes, edges: S.edges, nextId: S.nextId }, null, 1)], { type: 'application/json' });
+    const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = 'usine.json'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+  }
+  else if (a === 'import') $('#fileInput').click();
+  else if (a === 'help') openHelp();
+  else if (a === 'lang') { lang = lang === 'fr' ? 'en' : 'fr'; localStorage.setItem('fp.lang', lang); setFormatters(); applyLang(); render(); }
+});
+$('#fileInput').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const o = JSON.parse(await f.text()); if (!Array.isArray(o.nodes)) throw 0; commit(); const s = sanitize({ nodes: o.nodes, edges: o.edges || [], nextId: o.nextId, view: S.view }); S.nodes = s.nodes; S.edges = s.edges; S.nextId = s.nextId; sel.clear(); render(); fitView(); toast(t('imported')); }
+  catch (err) { toast(t('badFile')); }
+  e.target.value = '';
+});
+function applyLang() {
+  document.documentElement.lang = lang;
+  $$('[data-t]').forEach(el => el.textContent = t(el.dataset.t));
+  $('#langLabel').textContent = lang.toUpperCase();
+  $('#empty').innerHTML = `<div class="card"><h2>${t('emptyTitle')}</h2><p>${t('emptyText')}</p><div class="btns"><button class="btn primary" data-e="planner"><img src="ui/numbers.png" alt="">${t('openPlanner')}</button><button class="btn" data-e="add"><img src="ui/add.png" alt="">${t('addMachine')}</button></div></div>`;
+  ensureItemList();
+}
+$('#empty').addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (!b) return; if (b.dataset.e === 'planner') openPlanner(); else { const r = canvas.getBoundingClientRect(); openPalette(r.left + r.width / 2 - 210, r.top + 80); } });
+window.addEventListener('resize', applyView);
+
+applyLang();
+render();
+window.__fp = { S, computePlan, buildFromPlan, PL, F: () => F };
+})();
