@@ -137,6 +137,7 @@ function machineInfo(n) {
   }
   return { r, mm, mach: mach || {}, machName: mach ? mach.Name : r.Machine, pr, pwr, variant, cap };
 }
+const purCls = name => ({ Impure: 'imp', Normal: 'norm', Pure: 'pure' }[name] || 'x');
 function maxSloops(n) { const mi = machineInfo(n); return mi.mach.MaxProductionShards || 0; }
 /* per-machine-at-100% output rate of a recipe node's first output (no sloop) */
 function nodeRates(n) {
@@ -287,8 +288,8 @@ function nodeHTML(n) {
     if (f < 0.9999) cls += ' starved';
     const clk = Math.round(n.clock * 10000) / 100;
     let sub = `${fmt(n.count)} × ${tn(mi.machName)}`;
-    if (mi.cap && mi.mm.Capacities.length > 1 && mi.cap.Name) sub += ' · ' + tn(mi.cap.Name);
-    head = `${img(mi.machName)}<div class="tt"><div class="nm">${r.Alternate ? `<span class="alt">${t('alt')}</span>` : ''}${esc(tn(r.Name))}</div><div class="sb">${esc(sub)}</div></div>${f < 0.9999 ? `<span class="eff">${Math.round(f * 100)} %</span>` : ''}`;
+    const purTag = (mi.cap && mi.mm.Capacities.length > 1) ? ` · <span class="pur-txt pur-${purCls(mi.cap.Name)}">${esc(tn(mi.cap.Name))}</span>` : '';
+    head = `${img(mi.machName)}<div class="tt"><div class="nm">${r.Alternate ? `<span class="alt">${t('alt')}</span>` : ''}${esc(tn(r.Name))}</div><div class="sb">${esc(sub)}${purTag}</div></div>${f < 0.9999 ? `<span class="eff">${Math.round(f * 100)} %</span>` : ''}`;
     const p = nodePower(n);
     foot = `<div class="nf"><img src="ui/clockspeed.png" class="inv" alt="">${NF.format(clk)} %${n.sloops ? ` <img src="ui/somersloop.png" alt=""> ${n.sloops}` : ''}<span class="pw${p > 0 ? ' gen' : ''}">${p ? (p > 0 ? '+' : '−') + fmtMW(Math.abs(p * (p > 0 ? f : 1))) : ''}</span></div>`;
   } else if (n.type === 'source') {
@@ -468,7 +469,7 @@ function renderInspector() {
     const ms = maxSloops(n);
     let extra = '';
     if (mi.mm && mi.mm.Machines) extra += `<div class="field"><label>${t('variant')}</label><div class="chips">${mi.mm.Machines.map(m => `<button class="chip${m.Name === mi.variant.Name ? ' on' : ''}" data-variant="${esc(m.Name)}">${esc(tn(m.Name))}</button>`).join('')}</div></div>`;
-    if (mi.mm && mi.mm.Capacities && mi.mm.Capacities.length > 1) extra += `<div class="field"><label>${t('purity')}</label><div class="chips">${mi.mm.Capacities.map(c => `<button class="chip${c.Name === mi.cap.Name ? ' on' : ''}" data-purity="${esc(c.Name)}">${esc(tn(c.Name))}</button>`).join('')}</div></div>`;
+    if (mi.mm && mi.mm.Capacities && mi.mm.Capacities.length > 1) extra += `<div class="field"><label>${t('purity')}</label><div class="chips">${mi.mm.Capacities.map(c => `<button class="chip pur-${purCls(c.Name)}${c.Name === mi.cap.Name ? ' on' : ''}" data-purity="${esc(c.Name)}">${esc(tn(c.Name))}</button>`).join('')}</div></div>`;
     const p = nodePower(n);
     box.innerHTML = `<div class="ptitle">${img(mi.machName)}<div>${esc(tn(r.Name))}<small>${esc(tn(mi.machName))}${r.Alternate ? ' · ' + t('alt') : ''}</small></div></div>
       <div class="sec">
@@ -478,7 +479,7 @@ function renderInspector() {
         <div class="field"><input class="rng" type="range" min="1" max="250" step="1" data-f="clockR" value="${n.clock * 100}"></div>
         ${extra}
         ${ms ? `<div class="field"><label>${t('sloops')}</label><div class="sloops">${Array.from({ length: ms }, (_, i) => `<button class="sloop${i < n.sloops ? ' on' : ''}" data-sloop="${i + 1}"><img src="ui/somersloop.png" alt=""></button>`).join('')}</div></div>` : ''}
-        <div class="btns"><button class="btn" data-i="round" title="R">${t('round')}</button><button class="btn" data-i="balDown">${t('balanceDown')}</button><button class="btn" data-i="balUp">${t('balanceUp')}</button></div>
+        <div class="btns tri"><button class="btn" data-i="round" title="R">${t('round')}</button><button class="btn" data-i="balDown">${t('balanceDown')}</button><button class="btn" data-i="balUp">${t('balanceUp')}</button></div>
       </div>
       ${R.ins.length ? `<div class="sec"><h3>${t('inputs')}</h3>${io(R.ins, 'in')}</div>` : ''}
       ${R.outs.length ? `<div class="sec"><h3>${t('outputs')}</h3>${io(R.outs, 'out')}</div>` : ''}

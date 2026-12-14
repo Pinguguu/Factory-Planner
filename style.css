@@ -146,6 +146,14 @@ img{user-select:none;-webkit-user-drag:none}
 .btn.primary img{filter:none}
 .btns{display:flex;flex-wrap:wrap;gap:6px}
 .btns .btn{flex:1}
+.btns.tri{display:grid;grid-template-columns:1fr 1fr}
+.btns.tri .btn:first-child{grid-column:span 2}
+.btns.tri .btn{height:auto;min-height:32px;padding:6px 8px;line-height:1.15;text-align:center}
+.chip.pur-imp.on{border-color:var(--bad);color:var(--bad);background:rgba(239,75,75,.12)}
+.chip.pur-norm.on{border-color:var(--warn);color:var(--warn);background:rgba(242,192,55,.10)}
+.chip.pur-pure.on{border-color:var(--ok);color:var(--ok);background:rgba(108,192,74,.12)}
+.chip.pur-imp{color:#d98a8a}.chip.pur-norm{color:#d9c38a}.chip.pur-pure{color:#9fcf8a}
+.pur-txt{font-weight:600}.pur-txt.pur-imp{color:var(--bad)}.pur-txt.pur-norm{color:var(--warn)}.pur-txt.pur-pure{color:var(--ok)}
 .sloops{display:flex;gap:6px}
 .sloop{width:34px;height:34px;border:1px solid var(--line);background:var(--bg2);border-radius:2px;cursor:pointer;display:grid;place-items:center}
 .sloop img{width:24px;height:24px;opacity:.25;filter:grayscale(1)}
