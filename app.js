@@ -676,6 +676,7 @@ const toWorld = (cx, cy) => { const r = canvas.getBoundingClientRect(); return {
 
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => {
+  if (e.target.closest('#empty .card')) return;
   if (!pal.hidden) closePalette();
   const portEl = e.target.closest('.port');
   const nodeEl = e.target.closest('.node');
