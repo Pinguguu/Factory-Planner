@@ -19,7 +19,7 @@ const UI = {
     vFactory: 'Usine', vMap: 'Carte', mapTitle: 'Carte des ressources', mapShow: 'Afficher', mapAll: 'Tous', mapFree: 'Libres', mapUsedOnly: 'Utilisés',
     mapNode: 'Filon', mapGeyser: 'Geyser', mapSat: 'Puits de ressource', mapWell: 'Gisement de puits', mapSats: 'Puits', mapRate: 'Débit',
     mapAdd: 'Ajouter à l’usine', mapAddWell: 'Ajouter les puits', mapGoto: 'Voir dans l’usine', mapUnlink: 'Délier', mapUsed: 'UTILISÉ', mapAdded: 'ajouté(s) à l’usine',
-    balLimit: 'Calé sur', balNothing: 'Aucune connexion pour caler cette machine.', balSrc: 'sources augmentées', split: 'Répartition', splitMax: 'Débit maximum (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'Tout en auto', splitTo: 'Vers', splitHelp: 'En auto, la sortie est partagée comme un répartiteur : à parts égales, chaque machine prend ce dont elle a besoin et le reste passe aux autres. Fixe un maximum pour réserver ou limiter un débit.', boosts: 'Améliorations', noBoost: 'Aucun fragment ni Somersloop', slugsEq: 'Soit en limaces :', mapShowOn: 'Voir sur la carte', mapNoData: 'Les données des filons n’ont pas pu être chargées. Recharge la page sans cache (Cmd + Maj + R).', mapOcNote: 'à 250 % (plafonné par le convoyeur Mk.6)',
+    balLimit: 'Calé sur', balUp: 'élément(s) en amont mis à jour', balNothing: 'Aucune connexion pour caler cette machine.', balSrc: 'sources augmentées', split: 'Répartition', splitMax: 'Débit maximum (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'Tout en auto', splitTo: 'Vers', splitHelp: 'En auto, la sortie est partagée comme un répartiteur : à parts égales, chaque machine prend ce dont elle a besoin et le reste passe aux autres. Fixe un maximum pour réserver ou limiter un débit.', boosts: 'Améliorations', noBoost: 'Aucun fragment ni Somersloop', slugsEq: 'Soit en limaces :', mapShowOn: 'Voir sur la carte', mapNoData: 'Les données des filons n’ont pas pu être chargées. Recharge la page sans cache (Cmd + Maj + R).', mapOcNote: 'à 250 % (plafonné par le convoyeur Mk.6)',
     mapHelp: 'Clique un filon pour l’ajouter à ton usine avec sa pureté. Les filons déjà utilisés sont entourés d’orange. Glisser pour déplacer, molette ou pincer pour zoomer, double-clic pour zoomer, M pour changer de vue.',
     problems: 'Problèmes', cascade: 'machine(s) ralentie(s) en aval', noProblem: 'Aucun problème détecté', starved: 'Manque', missing: 'manque', surplusBlocked: 'Surplus bloqué',
     overBelt: 'Débit au-delà du convoyeur Mk.6', overPipe: 'Débit au-delà du tuyau Mk.2',
@@ -60,7 +60,7 @@ const UI = {
     vFactory: 'Factory', vMap: 'Map', mapTitle: 'Resource map', mapShow: 'Show', mapAll: 'All', mapFree: 'Free', mapUsedOnly: 'Used',
     mapNode: 'Node', mapGeyser: 'Geyser', mapSat: 'Resource well', mapWell: 'Well site', mapSats: 'Wells', mapRate: 'Rate',
     mapAdd: 'Add to factory', mapAddWell: 'Add the wells', mapGoto: 'Show in factory', mapUnlink: 'Unlink', mapUsed: 'USED', mapAdded: 'added to the factory',
-    balLimit: 'Matched to', balNothing: 'No connection to match this machine to.', balSrc: 'sources raised', split: 'Split', splitMax: 'Maximum rate (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'All auto', splitTo: 'To', splitHelp: 'In auto, the output is shared like a splitter: evenly, each machine takes what it needs and the rest goes to the others. Set a maximum to reserve or cap a flow.', boosts: 'Boosts', noBoost: 'No shards or Somersloops', slugsEq: 'In slugs:', mapShowOn: 'Show on map', mapNoData: 'Node data could not be loaded. Reload the page without cache (Cmd + Shift + R).', mapOcNote: 'at 250% (capped by Mk.6 belt)',
+    balLimit: 'Matched to', balUp: 'upstream item(s) updated', balNothing: 'No connection to match this machine to.', balSrc: 'sources raised', split: 'Split', splitMax: 'Maximum rate (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'All auto', splitTo: 'To', splitHelp: 'In auto, the output is shared like a splitter: evenly, each machine takes what it needs and the rest goes to the others. Set a maximum to reserve or cap a flow.', boosts: 'Boosts', noBoost: 'No shards or Somersloops', slugsEq: 'In slugs:', mapShowOn: 'Show on map', mapNoData: 'Node data could not be loaded. Reload the page without cache (Cmd + Shift + R).', mapOcNote: 'at 250% (capped by Mk.6 belt)',
     mapHelp: 'Click a node to add it to your factory with its purity. Nodes already in use are ringed in orange. Drag to pan, wheel or pinch to zoom, double-click to zoom in, M to switch view.',
     problems: 'Problems', cascade: 'machine(s) slowed down downstream', noProblem: 'No problem detected', starved: 'Shortage', missing: 'missing', surplusBlocked: 'Backed-up surplus',
     overBelt: 'Flow exceeds Mk.6 belt', overPipe: 'Flow exceeds Mk.2 pipe',
@@ -627,6 +627,46 @@ function shareFor(P, tid) {
   }
   return got;
 }
+/* machines needed so this node's outputs cover what its consumers ask for */
+function downCount(n) {
+  const unit = nodeRates({ ...n, count: 1 });
+  const uniq = arr => [...new Set(arr)];
+  let count = null, limit = null;
+  for (const o of unit.outs) {
+    if (o.rate <= 0) continue;
+    const r = demandFor(n.id, o.item); if (!r) continue;
+    const c = r / o.rate;
+    if (count == null || c > count) { count = c; limit = { item: o.item, v: r }; }
+  }
+  return count == null ? null : { count, limit };
+}
+/* demand of the consumers fed by node `id` for `item`, minus what other producers already bring them */
+function demandFor(id, item) {
+  const uniq = arr => [...new Set(arr)];
+  const cons = uniq(S.edges.filter(e => e.from === id && e.item === item).map(e => e.to));
+  if (!cons.length) return null;
+  let demand = 0;
+  cons.forEach(cid => { const c = byId(cid); const C = F.ports[cid + '<' + item]; if (c.type === 'sink') demand += +c.target || 0; else demand += C.base; });
+  const others = uniq(S.edges.filter(e => e.item === item && e.from !== id && cons.includes(e.to)).map(e => e.from))
+    .reduce((a, pid) => a + F.ports[pid + '>' + item].flow, 0);
+  return Math.max(0, demand - others);
+}
+/* walk up the production line from n, re-matching every upstream machine (and source) to its new demand */
+function propagateUp(n) {
+  const anc = new Set(), q = [n.id];
+  while (q.length) { const id = q.shift(); S.edges.forEach(e => { if (e.to === id && e.from !== n.id && !anc.has(e.from)) { anc.add(e.from); q.push(e.from); } }); }
+  const done = new Set([n.id]); let changed = 0;
+  while (done.size < anc.size + 1) {
+    const rest = [...anc].filter(id => !done.has(id));
+    // a node is ready once every consumer of it that sits in this line has been updated
+    const ready = rest.find(id => S.edges.every(e => e.from !== id || !(anc.has(e.to) || e.to === n.id) || done.has(e.to))) || rest[0];
+    done.add(ready);
+    const u = byId(ready); solveFlows();
+    if (u.type === 'recipe') { const r = downCount(u); if (r && Math.abs(r.count - u.count) > 1e-9) { u.count = r.count; changed++; } }
+    else if (u.type === 'source') { const r = demandFor(u.id, u.item); if (r != null && Math.abs(r - (+u.rate || 0)) > 1e-9) { u.rate = +r.toFixed(4); changed++; } }
+  }
+  return changed;
+}
 function balance(n, mode) {
   if (n.type !== 'recipe') return;
   // per-machine rates, so it also works when the count is 0
@@ -635,17 +675,7 @@ function balance(n, mode) {
   let count = null, limit = null;
   const srcRaise = [];
   if (mode === 'down') {
-    for (const o of unit.outs) {
-      if (o.rate <= 0) continue;
-      const cons = uniq(S.edges.filter(e => e.from === n.id && e.item === o.item).map(e => e.to));
-      if (!cons.length) continue;
-      let demand = 0;
-      cons.forEach(id => { const c = byId(id); const C = F.ports[id + '<' + o.item]; if (c.type === 'sink') demand += +c.target || 0; else demand += C.base; });
-      const others = uniq(S.edges.filter(e => e.item === o.item && e.from !== n.id && cons.includes(e.to)).map(e => e.from))
-        .reduce((a, id) => a + F.ports[id + '>' + o.item].flow, 0);
-      const c = Math.max(0, demand - others) / o.rate;
-      if (count == null || c > count) { count = c; limit = { item: o.item, v: Math.max(0, demand - others) }; }
-    }
+    const r = downCount(n); if (r) ({ count, limit } = r);
   } else {
     for (const i of unit.ins) {
       if (i.rate <= 0) continue;
@@ -665,6 +695,12 @@ function balance(n, mode) {
   if (count == null) { toast(t('balNothing')); return; }
   commit();
   n.count = Math.max(0, count);
+  if (mode === 'down') {
+    const up = propagateUp(n);
+    render();
+    toast(`${t('balLimit')} ${tn(limit.item)} · ${fmt(limit.v)}${t('perMin')}${up ? ` · ${up} ${t('balUp')}` : ''}`);
+    return;
+  }
   for (const r of srcRaise) {
     const need = r.i.rate * n.count - r.avail;
     if (need > 1e-9) { const s = byId(r.sups[0]); s.rate = +((+s.rate || 0) + need).toFixed(4); }
