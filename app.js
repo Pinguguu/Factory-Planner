@@ -19,7 +19,7 @@ const UI = {
     vFactory: 'Usine', vMap: 'Carte', mapTitle: 'Carte des ressources', mapShow: 'Afficher', mapAll: 'Tous', mapFree: 'Libres', mapUsedOnly: 'Utilisés',
     mapNode: 'Filon', mapGeyser: 'Geyser', mapSat: 'Puits de ressource', mapWell: 'Gisement de puits', mapSats: 'Puits', mapRate: 'Débit',
     mapAdd: 'Ajouter à l’usine', mapAddWell: 'Ajouter les puits', mapGoto: 'Voir dans l’usine', mapUnlink: 'Délier', mapUsed: 'UTILISÉ', mapAdded: 'ajouté(s) à l’usine',
-    balLimit: 'Calé sur', balNothing: 'Aucune connexion pour caler cette machine.', balSrc: 'sources augmentées', split: 'Répartition', splitMax: 'Débit maximum (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'Tout en auto', splitTo: 'Vers', splitHelp: 'En auto, la sortie est partagée comme un répartiteur : à parts égales, chaque machine prend ce dont elle a besoin et le reste passe aux autres. Fixe un maximum pour réserver ou limiter un débit.', mapShowOn: 'Voir sur la carte', mapNoData: 'Les données des filons n’ont pas pu être chargées. Recharge la page sans cache (Cmd + Maj + R).', mapOcNote: 'à 250 % (plafonné par le convoyeur Mk.6)',
+    balLimit: 'Calé sur', balNothing: 'Aucune connexion pour caler cette machine.', balSrc: 'sources augmentées', split: 'Répartition', splitMax: 'Débit maximum (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'Tout en auto', splitTo: 'Vers', splitHelp: 'En auto, la sortie est partagée comme un répartiteur : à parts égales, chaque machine prend ce dont elle a besoin et le reste passe aux autres. Fixe un maximum pour réserver ou limiter un débit.', boosts: 'Améliorations', noBoost: 'Aucun fragment ni Somersloop', slugsEq: 'Soit en limaces :', mapShowOn: 'Voir sur la carte', mapNoData: 'Les données des filons n’ont pas pu être chargées. Recharge la page sans cache (Cmd + Maj + R).', mapOcNote: 'à 250 % (plafonné par le convoyeur Mk.6)',
     mapHelp: 'Clique un filon pour l’ajouter à ton usine avec sa pureté. Les filons déjà utilisés sont entourés d’orange. Glisser pour déplacer, molette ou pincer pour zoomer, double-clic pour zoomer, M pour changer de vue.',
     problems: 'Problèmes', cascade: 'machine(s) ralentie(s) en aval', noProblem: 'Aucun problème détecté', starved: 'Manque', missing: 'manque', surplusBlocked: 'Surplus bloqué',
     overBelt: 'Débit au-delà du convoyeur Mk.6', overPipe: 'Débit au-delà du tuyau Mk.2',
@@ -60,7 +60,7 @@ const UI = {
     vFactory: 'Factory', vMap: 'Map', mapTitle: 'Resource map', mapShow: 'Show', mapAll: 'All', mapFree: 'Free', mapUsedOnly: 'Used',
     mapNode: 'Node', mapGeyser: 'Geyser', mapSat: 'Resource well', mapWell: 'Well site', mapSats: 'Wells', mapRate: 'Rate',
     mapAdd: 'Add to factory', mapAddWell: 'Add the wells', mapGoto: 'Show in factory', mapUnlink: 'Unlink', mapUsed: 'USED', mapAdded: 'added to the factory',
-    balLimit: 'Matched to', balNothing: 'No connection to match this machine to.', balSrc: 'sources raised', split: 'Split', splitMax: 'Maximum rate (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'All auto', splitTo: 'To', splitHelp: 'In auto, the output is shared like a splitter: evenly, each machine takes what it needs and the rest goes to the others. Set a maximum to reserve or cap a flow.', mapShowOn: 'Show on map', mapNoData: 'Node data could not be loaded. Reload the page without cache (Cmd + Shift + R).', mapOcNote: 'at 250% (capped by Mk.6 belt)',
+    balLimit: 'Matched to', balNothing: 'No connection to match this machine to.', balSrc: 'sources raised', split: 'Split', splitMax: 'Maximum rate (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'All auto', splitTo: 'To', splitHelp: 'In auto, the output is shared like a splitter: evenly, each machine takes what it needs and the rest goes to the others. Set a maximum to reserve or cap a flow.', boosts: 'Boosts', noBoost: 'No shards or Somersloops', slugsEq: 'In slugs:', mapShowOn: 'Show on map', mapNoData: 'Node data could not be loaded. Reload the page without cache (Cmd + Shift + R).', mapOcNote: 'at 250% (capped by Mk.6 belt)',
     mapHelp: 'Click a node to add it to your factory with its purity. Nodes already in use are ringed in orange. Drag to pan, wheel or pinch to zoom, double-click to zoom in, M to switch view.',
     problems: 'Problems', cascade: 'machine(s) slowed down downstream', noProblem: 'No problem detected', starved: 'Shortage', missing: 'missing', surplusBlocked: 'Backed-up surplus',
     overBelt: 'Flow exceeds Mk.6 belt', overPipe: 'Flow exceeds Mk.2 pipe',
@@ -381,12 +381,18 @@ function moveNodesDom(ids) {
 function renderSummary() {
   let use = 0, made = 0;
   const raw = {}, final = {}, mach = {}, cost = {}, problems = []; let cascade = 0;
+  const boost = { sloops: 0, shards: 0, sByM: {}, hByM: {} };
   for (const n of S.nodes) {
     const f = F.nodeF[n.id] ?? 1;
     if (n.type === 'recipe') {
       const p = nodePower(n); if (p < 0) use -= p; else made += p * f;
       const mi = machineInfo(n); const cnt = Math.ceil(n.count - 1e-9);
       mach[mi.machName] = (mach[mi.machName] || 0) + n.count;
+      if (cnt > 0) {
+        const sl = (n.sloops || 0) * cnt, sh = Math.min(3, Math.max(0, Math.ceil(((n.clock ?? 1) - 1) / 0.5 - 1e-9))) * cnt;
+        if (sl) { boost.sloops += sl; boost.sByM[mi.machName] = (boost.sByM[mi.machName] || 0) + sl; }
+        if (sh) { boost.shards += sh; boost.hByM[mi.machName] = (boost.hByM[mi.machName] || 0) + sh; }
+      }
       (mi.mach.Cost || []).forEach(c => cost[c.Part] = (cost[c.Part] || 0) + frac(c.Amount) * cnt);
       if (EXTRACT.has(mi.r.Machine)) mi.r.outs.forEach(o => { const P = F.ports[n.id + '>' + o.item]; raw[o.item] = (raw[o.item] || 0) + P.flow; });
       if (f < 0.9999) {
@@ -419,6 +425,11 @@ function renderSummary() {
   const machHtml = Object.entries(mach).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="kv">${img(k)}<span class="k">${esc(tn(k))}</span><span class="v">${fmt(v)} <small>(${Math.ceil(v - 1e-9)})</small></span></div>`).join('') || `<div class="empty-note">${t('noneM')}</div>`;
   const costHtml = Object.entries(cost).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="kv">${img(k)}<span class="k">${esc(tn(k))}</span><span class="v">${fmt(v)}</span></div>`).join('') || `<div class="empty-note">${t('none')}</div>`;
   const probHtml = problems.length ? problems.slice(0, 40).map((p, i) => `<div class="alert ${p.type === 'w' ? 'w' : ''}" data-focus="${p.id}">${img(p.item)}<span class="k">${esc(p.title)}<small>${esc(p.txt)}</small></span></div>`).join('') + (cascade ? `<div class="empty-note">+ ${cascade} ${t('cascade')}</div>` : '') : `<div class="empty-note ok">${t('noProblem')}</div>`;
+  const byM = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="kv sub">${img(k)}<span class="k">${esc(tn(k))}</span><span class="v">${v}</span></div>`).join('');
+  const boostHtml = boost.sloops || boost.shards ? `
+    ${boost.shards ? `<div class="kv">${img('Power Shard')}<span class="k">${esc(tn('Power Shard'))}</span><span class="v">${boost.shards}</span></div>${byM(boost.hByM)}
+      <div class="slugs">${t('slugsEq')}<span>${img('Blue Power Slug')}${boost.shards}</span><span>${img('Yellow Power Slug')}${Math.ceil(boost.shards / 2)}</span><span>${img('Purple Power Slug')}${Math.ceil(boost.shards / 5)}</span></div>` : ''}
+    ${boost.sloops ? `<div class="kv">${img('Somersloop')}<span class="k">${esc(tn('Somersloop'))}</span><span class="v">${boost.sloops}</span></div>${byM(boost.sByM)}` : ''}` : `<div class="empty-note">${t('noBoost')}</div>`;
   const net = made - use;
   $('#summary').innerHTML = `
     <div class="ptitle">${t('summary')}</div>
@@ -431,6 +442,7 @@ function renderSummary() {
     <div class="sec"><h3>${t('resources')}</h3>${list(raw, t('none'))}</div>
     <div class="sec"><h3>${t('products')}${pts ? `<span class="count">${fmt(pts)} pts${t('perMin')}</span>` : ''}</h3>${list(final, t('noneM'))}</div>
     <div class="sec"><h3>${t('machines')}<span class="count">${Object.values(mach).reduce((a, v) => a + Math.ceil(v - 1e-9), 0) || ''}</span></h3>${machHtml}</div>
+    <div class="sec"><h3>${t('boosts')}</h3>${boostHtml}</div>
     <div class="sec"><h3>${t('buildCost')}</h3>${costHtml}</div>`;
 }
 $('#summary').addEventListener('click', e => {
