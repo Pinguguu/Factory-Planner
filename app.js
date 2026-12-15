@@ -736,6 +736,7 @@ const toWorld = (cx, cy) => { const r = canvas.getBoundingClientRect(); return {
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => {
   if (e.target.closest('#empty .card')) return;
+  if (!e.target.closest('input,textarea,select')) { e.preventDefault(); window.getSelection()?.removeAllRanges(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); }
   if (!pal.hidden) closePalette();
   const portEl = e.target.closest('.port');
   const nodeEl = e.target.closest('.node');
