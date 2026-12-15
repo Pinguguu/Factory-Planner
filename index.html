@@ -7,11 +7,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <header id="topbar">
   <div class="brand"><img class="brand-mark" src="logo.png" alt=""><span class="brand-name">FACTORY<b>PLANNER</b></span></div>
+  <div class="tb-group">
+    <button class="tb fac" data-act="factories" data-tip="facTip"><img src="ui/saves.png" alt=""><span id="facName"></span><span class="caret">▾</span></button>
+  </div>
   <div class="tb-group views">
     <button class="tb view on" data-act="view" data-view="factory"><img src="ui/machine.png" alt=""><span data-t="vFactory"></span></button>
     <button class="tb view" data-act="view" data-view="map"><img src="ui/waypoints.png" alt=""><span data-t="vMap"></span></button>
@@ -29,12 +32,13 @@
   </div>
   <div class="tb-spacer"></div>
   <div class="tb-group">
-    <button class="tb icon" data-act="new" data-tip="newTip"><img src="ui/clear.png" alt=""></button>
+    <button class="tb icon" data-act="new" data-tip="newTip"><img src="ui/add.png" alt=""></button>
     <button class="tb icon" data-act="export" data-tip="export"><img src="ui/export.png" alt=""></button>
     <button class="tb icon" data-act="import" data-tip="import"><img src="ui/import.png" alt=""></button>
     <button class="tb icon" data-act="help" data-tip="help"><img src="ui/help.png" alt=""></button>
     <button class="tb lang" data-act="lang"><img src="ui/language.png" alt=""><span id="langLabel">FR</span></button>
   </div>
+  <div id="facMenu" hidden></div>
   <input type="file" id="fileInput" accept=".json,application/json" hidden>
 </header>
 
@@ -67,7 +71,7 @@
 <div id="tooltip" hidden></div>
 <div id="toast" hidden></div>
 
-<script src="data.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="data.js?v=18"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

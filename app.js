@@ -13,7 +13,7 @@ const EPS = 1e-7;
 const UI = {
   fr: {
     planner: 'Planificateur', add: 'Ajouter', addTip: 'Ajouter une machine', undo: 'Annuler', redo: 'Rétablir',
-    roundTip: 'Arrondir les machines (horloge ajustée)', fit: 'Ajuster la vue', snap: 'Magnétisme de grille', newTip: 'Nouvelle usine',
+    roundTip: 'Arrondir les machines (horloge ajustée)', fit: 'Ajuster la vue', snap: 'Magnétisme de grille', newTip: 'Nouvelle usine', facTip: 'Mes usines', facDefault: 'Nouvelle usine', facCreated: 'Usine créée', facRename: 'Nom de l’usine', facCopy: 'copie', facDelete: 'Supprimer l’usine', facList: 'Mes usines', facNodes: 'éléments', facRenameTip: 'Renommer', facDupTip: 'Dupliquer', facDelTip: 'Supprimer', facNew: 'Nouvelle usine', saveFull: 'Stockage du navigateur plein : exporte des usines puis supprime-les', 
     export: 'Exporter (.json)', import: 'Importer (.json)', help: 'Aide et raccourcis',
     summary: 'Bilan de l’usine', power: 'Énergie', consumed: 'Consommée', produced: 'Produite', net: 'Bilan net', peak: 'max',
     vFactory: 'Usine', vMap: 'Carte', mapTitle: 'Carte des ressources', mapShow: 'Afficher', mapAll: 'Tous', mapFree: 'Libres', mapUsedOnly: 'Utilisés',
@@ -54,7 +54,7 @@ const UI = {
   },
   en: {
     planner: 'Planner', add: 'Add', addTip: 'Add a machine', undo: 'Undo', redo: 'Redo',
-    roundTip: 'Round machine counts (adjust clock)', fit: 'Fit view', snap: 'Snap to grid', newTip: 'New factory',
+    roundTip: 'Round machine counts (adjust clock)', fit: 'Fit view', snap: 'Snap to grid', newTip: 'New factory', facTip: 'My factories', facDefault: 'New factory', facCreated: 'Factory created', facRename: 'Factory name', facCopy: 'copy', facDelete: 'Delete factory', facList: 'My factories', facNodes: 'items', facRenameTip: 'Rename', facDupTip: 'Duplicate', facDelTip: 'Delete', facNew: 'New factory', saveFull: 'Browser storage full: export some factories, then delete them', 
     export: 'Export (.json)', import: 'Import (.json)', help: 'Help & shortcuts',
     summary: 'Factory summary', power: 'Power', consumed: 'Consumed', produced: 'Produced', net: 'Net balance', peak: 'peak',
     vFactory: 'Factory', vMap: 'Map', mapTitle: 'Resource map', mapShow: 'Show', mapAll: 'All', mapFree: 'Free', mapUsedOnly: 'Used',
@@ -173,11 +173,20 @@ const nodeIcon = n => n.type === 'recipe' ? machineInfo(n).machName : n.item;
 /* =====================================================================
    STATE / HISTORY / STORAGE
    ===================================================================== */
+/* several saved factories: fp.factories = { cur, list:[{id,name,t}] }, fp.f.<id> = state */
+let FAC = (() => { try { const o = JSON.parse(localStorage.getItem('fp.factories')); if (o && Array.isArray(o.list) && o.list.length) return o; } catch (e) {} return null; })();
+if (!FAC) {
+  const id = 'f' + Date.now().toString(36);
+  FAC = { cur: id, list: [{ id, name: (localStorage.getItem('fp.lang') || (navigator.language || 'fr').slice(0, 2)) === 'en' ? 'My factory' : 'Mon usine', t: Date.now() }] };
+  const old = localStorage.getItem('fp.state'); if (old) localStorage.setItem('fp.f.' + id, old);
+  localStorage.setItem('fp.factories', JSON.stringify(FAC));
+}
+if (!FAC.list.some(f => f.id === FAC.cur)) FAC.cur = FAC.list[0].id;
 let S = load() || blank();
 let sel = new Set(), selEdge = null, snap = localStorage.getItem('fp.snap') !== '0';
 const hist = [], future = [];
 function blank() { return { nodes: [], edges: [], nextId: 1, view: { x: 80, y: 60, z: 1 } }; }
-function load() { try { const s = JSON.parse(localStorage.getItem('fp.state')); if (s && Array.isArray(s.nodes)) return sanitize(s); } catch (e) {} return null; }
+function load(id = FAC.cur) { try { const s = JSON.parse(localStorage.getItem('fp.f.' + id)); if (s && Array.isArray(s.nodes)) return sanitize(s); } catch (e) {} return null; }
 function sanitize(s) {
   s.nodes = s.nodes.filter(n => n.type !== 'recipe' || RECIPES[n.recipe]);
   const ids = new Set(s.nodes.map(n => n.id));
@@ -186,7 +195,14 @@ function sanitize(s) {
   return s;
 }
 let saveT;
-function save() { clearTimeout(saveT); saveT = setTimeout(() => localStorage.setItem('fp.state', JSON.stringify(S)), 250); }
+function saveNow() {
+  clearTimeout(saveT); saveT = null;
+  try { localStorage.setItem('fp.f.' + FAC.cur, JSON.stringify(S)); const f = FAC.list.find(f => f.id === FAC.cur); if (f) f.t = Date.now(); saveFac(); }
+  catch (e) { toast(t('saveFull')); }
+}
+function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 250); }
+const saveFac = () => localStorage.setItem('fp.factories', JSON.stringify(FAC));
+addEventListener('beforeunload', () => { if (saveT) saveNow(); });
 const snapshot = () => JSON.stringify({ nodes: S.nodes, edges: S.edges, nextId: S.nextId });
 function commit() { hist.push(snapshot()); if (hist.length > 150) hist.shift(); future.length = 0; }
 function restore(json) { const o = JSON.parse(json); S.nodes = o.nodes; S.edges = o.edges; S.nextId = o.nextId; sel = new Set([...sel].filter(id => S.nodes.some(n => n.id === id))); selEdge = null; render(); }
@@ -1430,21 +1446,80 @@ $('#topbar').addEventListener('click', e => {
   else if (a === 'round') roundSel();
   else if (a === 'fit') fitView();
   else if (a === 'snap') toggleSnap();
-  else if (a === 'new') { if (S.nodes.length && !confirm(t('confirmNew'))) return; commit(); S.nodes = []; S.edges = []; sel.clear(); selEdge = null; render(); }
+  else if (a === 'new') newFactory();
+  else if (a === 'factories') toggleFacMenu();
   else if (a === 'export') {
     const blob = new Blob([JSON.stringify({ app: 'factory-planner', version: 1, nodes: S.nodes, edges: S.edges, nextId: S.nextId }, null, 1)], { type: 'application/json' });
-    const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = 'usine.json'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+    const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = (curFac().name.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'usine') + '.json'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1000);
   }
   else if (a === 'import') $('#fileInput').click();
   else if (a === 'help') openHelp();
-  else if (a === 'lang') { lang = lang === 'fr' ? 'en' : 'fr'; localStorage.setItem('fp.lang', lang); setFormatters(); applyLang(); render(); if (mapMode) { renderMapFilters(); if (mapSel) openPop(MAP_BY_ID[mapSel]); } }
+  else if (a === 'lang') { lang = lang === 'fr' ? 'en' : 'fr'; localStorage.setItem('fp.lang', lang); setFormatters(); applyLang(); renderFacMenu(); render(); if (mapMode) { renderMapFilters(); if (mapSel) openPop(MAP_BY_ID[mapSel]); } }
 });
 $('#fileInput').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { const o = JSON.parse(await f.text()); if (!Array.isArray(o.nodes)) throw 0; commit(); const s = sanitize({ nodes: o.nodes, edges: o.edges || [], nextId: o.nextId, view: S.view }); S.nodes = s.nodes; S.edges = s.edges; S.nextId = s.nextId; sel.clear(); render(); fitView(); toast(t('imported')); }
+  try { const o = JSON.parse(await f.text()); if (!Array.isArray(o.nodes)) throw 0; const s = sanitize({ nodes: o.nodes, edges: o.edges || [], nextId: o.nextId, view: { ...S.view } }); newFactory(f.name.replace(/\.json$/i, ''), s); fitView(); toast(t('imported')); }
   catch (err) { toast(t('badFile')); }
   e.target.value = '';
 });
+/* ---------- factories ---------- */
+const curFac = () => FAC.list.find(f => f.id === FAC.cur);
+function resetSession() { hist.length = 0; future.length = 0; sel = new Set(); selEdge = null; }
+function switchFactory(id) {
+  if (id === FAC.cur) return;
+  saveNow(); FAC.cur = id; saveFac();
+  S = load(id) || blank(); resetSession(); closeFacMenu(); render(); if (mapMode) drawMap(); renderFacName();
+}
+function uniqueName(base) { let n = base, i = 2; while (FAC.list.some(f => f.name === n)) n = `${base} ${i++}`; return n; }
+function newFactory(name, state) {
+  saveNow();
+  const id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  FAC.list.push({ id, name: uniqueName(name || t('facDefault')), t: Date.now() }); FAC.cur = id;
+  S = state || blank(); resetSession(); saveNow(); closeFacMenu(); render(); if (mapMode) drawMap(); renderFacName();
+  if (!state) toast(`${t('facCreated')} : ${curFac().name}`);
+}
+function renameFactory(id) {
+  const f = FAC.list.find(f => f.id === id); const v = prompt(t('facRename'), f.name); if (!v || !v.trim()) return;
+  f.name = v.trim(); saveFac(); renderFacName(); renderFacMenu();
+}
+function duplicateFactory(id) {
+  saveNow(); const f = FAC.list.find(f => f.id === id);
+  const st = JSON.parse(localStorage.getItem('fp.f.' + id) || 'null') || blank();
+  newFactory(`${f.name} (${t('facCopy')})`, sanitize(st)); renderFacMenu();
+}
+function deleteFactory(id) {
+  const f = FAC.list.find(f => f.id === id); if (!confirm(`${t('facDelete')} « ${f.name} » ?`)) return;
+  localStorage.removeItem('fp.f.' + id); FAC.list = FAC.list.filter(x => x.id !== id);
+  if (!FAC.list.length) { FAC.list.push({ id, name: t('facDefault'), t: Date.now() }); FAC.cur = null; }
+  if (FAC.cur === id || !FAC.cur) { FAC.cur = FAC.list[0].id; S = load() || blank(); resetSession(); render(); if (mapMode) drawMap(); }
+  saveFac(); renderFacName(); renderFacMenu();
+}
+const facMenu = $('#facMenu');
+function renderFacName() { $('#facName').textContent = curFac().name; document.title = `${curFac().name} · Factory Planner`; }
+function renderFacMenu() {
+  if (facMenu.hidden) return;
+  const fmtD = ts => new Date(ts).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-US', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const count = id => { if (id === FAC.cur) return S.nodes.length; try { return (JSON.parse(localStorage.getItem('fp.f.' + id)) || { nodes: [] }).nodes.length; } catch (e) { return 0; } };
+  facMenu.innerHTML = `<div class="fm-head">${t('facList')}<span>${FAC.list.length}</span></div>
+    <div class="fm-list">${[...FAC.list].sort((a, b) => b.t - a.t).map(f => `<div class="fm-row${f.id === FAC.cur ? ' on' : ''}" data-fsw="${f.id}">
+      <div class="fm-txt"><b>${esc(f.name)}</b><small>${count(f.id)} ${t('facNodes')} · ${fmtD(f.t)}</small></div>
+      <button class="fm-btn" data-fren="${f.id}" title="${t('facRenameTip')}"><img src="ui/title.png" alt=""></button>
+      <button class="fm-btn" data-fdup="${f.id}" title="${t('facDupTip')}"><img src="ui/copy.png" alt=""></button>
+      <button class="fm-btn del" data-fdel="${f.id}" title="${t('facDelTip')}"><img src="ui/delete.png" alt=""></button></div>`).join('')}</div>
+    <button class="fm-new" data-fnew="1"><img src="ui/add.png" alt="">${t('facNew')}</button>`;
+}
+function toggleFacMenu() { facMenu.hidden ? openFacMenu() : closeFacMenu(); }
+function openFacMenu() { saveNow(); const r = $('[data-act=factories]').getBoundingClientRect(); facMenu.style.left = r.left + 'px'; facMenu.style.top = (r.bottom + 6) + 'px'; facMenu.hidden = false; renderFacMenu(); }
+function closeFacMenu() { facMenu.hidden = true; }
+facMenu.addEventListener('click', e => {
+  const b = e.target.closest('[data-fren],[data-fdup],[data-fdel],[data-fnew],[data-fsw]'); if (!b) return;
+  if (b.dataset.fren) renameFactory(b.dataset.fren);
+  else if (b.dataset.fdup) duplicateFactory(b.dataset.fdup);
+  else if (b.dataset.fdel) deleteFactory(b.dataset.fdel);
+  else if (b.dataset.fnew) newFactory();
+  else if (b.dataset.fsw) switchFactory(b.dataset.fsw);
+});
+document.addEventListener('pointerdown', e => { if (!facMenu.hidden && !e.target.closest('#facMenu,[data-act=factories]')) closeFacMenu(); });
 function applyLang() {
   document.documentElement.lang = lang;
   $$('[data-t]').forEach(el => el.textContent = t(el.dataset.t));
@@ -1456,7 +1531,8 @@ $('#empty').addEventListener('click', e => { const b = e.target.closest('[data-e
 window.addEventListener('resize', applyView);
 
 applyLang();
+renderFacName();
 render();
 if (localStorage.getItem('fp.view') === 'map') setView('map');
-window.__fp = { S, computePlan, buildFromPlan, PL, F: () => F, openPop: id => openPop(MAP_BY_ID[id]) };
+window.__fp = { get S() { return S; }, get FAC() { return FAC; }, computePlan, buildFromPlan, PL, F: () => F, openPop: id => openPop(MAP_BY_ID[id]) };
 })();

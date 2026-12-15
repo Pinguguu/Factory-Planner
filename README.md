@@ -29,7 +29,7 @@ Puis ouvre <http://localhost:8765>.
   - Filtres par ressource, par pureté et par état (libres ou déjà utilisés).
   - Un clic ajoute la foreuse ou l'extracteur à l'usine avec la bonne pureté. Les filons utilisés sont entourés d'orange.
   - Bouton « Voir sur la carte » sur chaque extracteur relié à un filon.
-- Sauvegarde automatique (localStorage), export et import `.json`.
+- Plusieurs usines sauvegardées automatiquement dans le navigateur (menu « Mes usines » : créer, basculer, renommer, dupliquer, supprimer), export et import `.json`.
 
 ## Raccourcis
 
