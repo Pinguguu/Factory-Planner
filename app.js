@@ -733,7 +733,9 @@ function pickPalette(i) {
 let drag = null, spaceDown = false, mouse = { x: 0, y: 0 };
 const toWorld = (cx, cy) => { const r = canvas.getBoundingClientRect(); return { x: (cx - r.left - S.view.x) / S.view.z, y: (cy - r.top - S.view.y) / S.view.z }; };
 
-canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('contextmenu', e => {
+  e.preventDefault();
+});
 canvas.addEventListener('pointerdown', e => {
   if (e.target.closest('#empty .card')) return;
   if (!e.target.closest('input,textarea,select')) { e.preventDefault(); window.getSelection()?.removeAllRanges(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); }
@@ -742,7 +744,7 @@ canvas.addEventListener('pointerdown', e => {
   const nodeEl = e.target.closest('.node');
   const edgeEl = e.target.closest('[data-edge]');
   if (e.button === 1 || e.button === 2 || spaceDown) {
-    drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: S.view.x, vy: S.view.y }; canvas.classList.add('panning');
+    drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: S.view.x, vy: S.view.y, right: e.button === 2 && !nodeEl && !edgeEl }; canvas.classList.add('panning');
   } else if (portEl) {
     const [id, dir, item] = portEl.dataset.port.split('|');
     const n = byId(id); const P = F.ports[id + (dir === 'in' ? '<' : '>') + item];
@@ -797,7 +799,7 @@ canvas.addEventListener('pointerup', e => {
   if (!drag) return;
   const d = drag;
   canvas.classList.remove('panning');
-  if (d.kind === 'pan') { drag = null; save(); }
+  if (d.kind === 'pan') { drag = null; save(); if (d.right && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) openPalette(e.clientX, e.clientY); }
   else if (d.kind === 'move') { drag = null; if (d.moved) render(); }
   else if (d.kind === 'box') { drag = null; $('#marquee').hidden = true; render(); }
   else if (d.kind === 'wire') {
