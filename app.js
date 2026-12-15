@@ -613,6 +613,20 @@ function roundNode(n) {
   n.count = cnt; n.clock = eff / cnt;
 }
 function roundSel() { const ids = sel.size ? [...sel] : S.nodes.map(n => n.id); commit(); ids.forEach(id => roundNode(byId(id))); render(); }
+/* what consumer `tid` would get from producer port P if it took as much as it could,
+   following the split rules (max rates first, then even split capped by each machine's need) */
+function shareFor(P, tid) {
+  let left = P.flow, got = 0;
+  const need = ed => ed.C.n.id === tid ? Infinity : ed.C.sink ? Infinity : Math.max(0, ed.C.base - (ed.C.recv - ed.flow));
+  for (const ed of P.edges.filter(ed => ed.limit != null)) { const v = Math.min(ed.limit, need(ed), left); left -= v; if (ed.C.n.id === tid) got += v; }
+  let pool = P.edges.filter(ed => ed.limit == null && (!ed.C.sink || ed.C.n.id === tid)).map(ed => ({ ed, n: need(ed) })).sort((a, b) => a.n - b.n);
+  while (pool.length && left > 1e-12) {
+    const share = left / pool.length;
+    if (pool[0].n <= share + 1e-12) { const x = pool.shift(); left -= x.n; if (x.ed.C.n.id === tid) got += x.n; }
+    else { pool.forEach(x => { if (x.ed.C.n.id === tid) got += share; }); left = 0; }
+  }
+  return got;
+}
 function balance(n, mode) {
   if (n.type !== 'recipe') return;
   // per-machine rates, so it also works when the count is 0
@@ -640,7 +654,8 @@ function balance(n, mode) {
       const supply = sups.reduce((a, id) => a + F.ports[id + '>' + i.item].flow, 0);
       const otherDemand = uniq(S.edges.filter(e => e.item === i.item && sups.includes(e.from) && e.to !== n.id).map(e => e.to))
         .reduce((a, id) => { const C = F.ports[id + '<' + i.item]; return a + (C.sink ? 0 : C.base); }, 0);
-      const avail = Math.max(0, supply - otherDemand);
+      const avail = sups.every(id => byId(id).type === 'source') ? Math.max(0, supply - otherDemand)
+        : sups.reduce((a, id) => a + shareFor(F.ports[id + '>' + i.item], n.id), 0);
       // inputs fed only by Source nodes are adjustable: raise the source instead of limiting on it
       if (sups.every(id => byId(id).type === 'source')) { srcRaise.push({ i, sups, avail }); continue; }
       const c = avail / i.rate;
