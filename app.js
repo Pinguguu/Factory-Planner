@@ -530,7 +530,7 @@ function renderInspector() {
     const isSrc = n.type === 'source';
     box.innerHTML = `<div class="ptitle">${img(n.item)}<div>${esc(tn(n.item))}<small>${isSrc ? t('source') : n.kind === 'surplus' ? t('surplus') : t('sink')}</small></div></div>
       <div class="sec">
-        <div class="field"><label>${t('item')}</label><input class="inp" list="itemList" data-f="item" value="${esc(tn(n.item))}"></div>
+        <div class="field"><label>${t('item')}</label><input class="inp" data-ac="item" autocomplete="off" data-f="item" value="${esc(tn(n.item))}"></div>
         <div class="field"><label>${isSrc ? t('rate') : t('target')}</label><input class="inp" type="number" min="0" step="any" data-f="${isSrc ? 'rate' : 'target'}" value="${isSrc ? n.rate : (n.target || '')}"></div>
         ${!isSrc ? `<div class="kv">${img(n.item)}<span class="k">${t('received')}</span><span class="v">${fmt(F.ports[n.id + '<' + n.item].recv)}<small>${t('perMin')}</small></span></div>` : ''}
       </div>
@@ -550,6 +550,46 @@ function splitHTML(n) {
       ${P.surplus > 1e-4 ? `<div class="kv"><span class="k warnc">${t('surplusBlocked')}</span><span class="v warnc">${fmt(P.surplus)}${t('perMin')}</span></div>` : ''}</div>`;
   }).join('');
 }
+/* item picker with icons, for every input marked data-ac="item" */
+const itemDD = document.createElement('div'); itemDD.id = 'itemDD'; itemDD.hidden = true; document.body.appendChild(itemDD);
+let ddIn = null, ddItems = [], ddIdx = 0;
+function ddFill() {
+  const q = norm(ddIn.value.trim());
+  const all = ITEMS.map(i => ({ i, n: norm(tn(i)), e: norm(i) }));
+  let r = q ? all.filter(x => x.n.includes(q) || x.e.includes(q)) : all;
+  r.sort((a, b) => (q ? (a.n.startsWith(q) ? 0 : 1) - (b.n.startsWith(q) ? 0 : 1) : 0) || a.n.localeCompare(b.n));
+  ddItems = r.slice(0, 80).map(x => x.i); ddIdx = Math.min(ddIdx, Math.max(0, ddItems.length - 1));
+  itemDD.innerHTML = ddItems.length ? ddItems.map((it, k) => `<div class="dd-i${k === ddIdx ? ' act' : ''}" data-k="${k}">${img(it)}<span>${esc(tn(it))}</span></div>`).join('') : `<div class="dd-none">${t('none')}</div>`;
+  const a = itemDD.querySelector('.act'); if (a) a.scrollIntoView({ block: 'nearest' });
+}
+function ddOpen(inp) {
+  ddIn = inp; ddIdx = 0; const r = inp.getBoundingClientRect();
+  itemDD.style.left = r.left + 'px'; itemDD.style.width = Math.max(r.width, 260) + 'px';
+  const below = innerHeight - r.bottom - 12;
+  itemDD.style.maxHeight = Math.min(360, Math.max(below, r.top - 12)) + 'px';
+  if (below >= 200 || below >= r.top) { itemDD.style.top = (r.bottom + 4) + 'px'; itemDD.style.bottom = ''; }
+  else { itemDD.style.top = ''; itemDD.style.bottom = (innerHeight - r.top + 4) + 'px'; }
+  itemDD.hidden = false; ddFill();
+}
+function ddClose() { itemDD.hidden = true; ddIn = null; }
+function ddPick(k) {
+  const it = ddItems[k]; if (!it || !ddIn) return; const inp = ddIn;
+  inp.value = tn(it); ddClose();
+  inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+}
+document.addEventListener('focusin', e => { if (e.target.matches?.('[data-ac=item]')) { e.target.select(); ddOpen(e.target); } });
+document.addEventListener('input', e => { if (e.target === ddIn && e.isTrusted) { ddIdx = 0; ddFill(); } }, true);
+document.addEventListener('keydown', e => {
+  if (!ddIn || e.target !== ddIn || itemDD.hidden) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); ddIdx = Math.max(0, Math.min(ddItems.length - 1, ddIdx + (e.key === 'ArrowDown' ? 1 : -1))); ddFill(); }
+  else if (e.key === 'Enter') { e.preventDefault(); ddPick(ddIdx); }
+  else if (e.key === 'Escape') { e.stopPropagation(); ddClose(); }
+  else if (e.key === 'Tab') ddClose();
+}, true);
+itemDD.addEventListener('pointerdown', e => { e.preventDefault(); const el = e.target.closest('.dd-i'); if (el) ddPick(+el.dataset.k); });
+document.addEventListener('pointerdown', e => { if (ddIn && e.target !== ddIn && !itemDD.contains(e.target)) ddClose(); });
+addEventListener('resize', ddClose);
+document.addEventListener('scroll', e => { if (ddIn && !itemDD.contains(e.target)) ddClose(); }, true);
 function itemFromLabel(v) { v = v.trim().toLowerCase(); return ITEMS.find(i => tn(i).toLowerCase() === v) || ITEMS.find(i => i.toLowerCase() === v) || null; }
 function ensureItemList() {
   let dl = $('#itemList'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'itemList'; document.body.appendChild(dl); }
@@ -1202,7 +1242,7 @@ modal.addEventListener('pointerdown', e => { if (e.target === modal) closeModal(
 
 function itemRow(list, i, kind) {
   const x = list[i];
-  return `<div class="tgt" data-kind="${kind}" data-i="${i}">${x.item ? img(x.item) : '<span></span>'}<input class="inp" list="itemList" placeholder="${t('itemPh')}" data-pf="item" value="${x.item ? esc(tn(x.item)) : ''}"><input class="inp" type="number" min="0" step="any" data-pf="rate" value="${x.rate ?? ''}"><button class="xbtn" data-pa="rm" aria-label="${t('del')}">✕</button></div>`;
+  return `<div class="tgt" data-kind="${kind}" data-i="${i}">${x.item ? img(x.item) : '<span></span>'}<input class="inp" data-ac="item" autocomplete="off" placeholder="${t('itemPh')}" data-pf="item" value="${x.item ? esc(tn(x.item)) : ''}"><input class="inp" type="number" min="0" step="any" data-pf="rate" value="${x.rate ?? ''}"><button class="xbtn" data-pa="rm" aria-label="${t('del')}">✕</button></div>`;
 }
 function altListHTML(filter = '') {
   const q = norm(filter);
