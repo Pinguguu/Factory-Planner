@@ -309,3 +309,8 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid var(--l
 .chip.rc .alt{font:700 9px var(--head);letter-spacing:.08em;padding:1px 4px;border-radius:2px;background:var(--orange);color:#1a1a1a}
 .chip.rc .io{display:inline-flex;gap:1px;opacity:.85}
 .chip.rc .io img{width:16px;height:16px}
+
+/* install button */
+.tb.install{border-color:var(--orange);color:var(--orange)}
+.tb.install img{transform:rotate(180deg)}
+.tb[hidden]{display:none}

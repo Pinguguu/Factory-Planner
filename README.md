@@ -14,6 +14,12 @@ python3 -m http.server 8765
 
 Puis ouvre <http://localhost:8765>.
 
+## Installer comme une application
+
+Depuis le site en ligne, dans Chrome ou Edge (Mac et Windows), clique sur le bouton **Installer** de la barre du haut, ou sur l'icône d'installation dans la barre d'adresse. Dans Safari sur Mac (macOS 14 et plus) : menu Fichier, puis « Ajouter au Dock ».
+
+L'application s'ouvre alors dans sa propre fenêtre et fonctionne hors ligne. Les mises à jour du site arrivent toutes seules quand tu es connecté. Avec Chrome ou Edge, l’application installée partage les usines du site. Avec Safari, elle a ses propres sauvegardes : passe par Exporter puis Importer.
+
 ## Fonctionnalités
 
 - **Planificateur automatique** : objectifs multiples, recettes alternatives débloquées, entrées déjà disponibles. Il optimise selon les ressources, le nombre de machines ou l'énergie (programmation linéaire), place des extracteurs et arrondit le nombre de machines.
@@ -51,6 +57,7 @@ Puis ouvre <http://localhost:8765>.
 - `data.js` : recettes, machines et objets du jeu (noms en français et en anglais) et position des filons.
 - `icons/`, `ui/` : icônes du jeu et de l'interface.
 - `map/` : image de la carte.
+- `manifest.webmanifest`, `sw.js`, `pwa/` : installation comme application et fonctionnement hors ligne. Si tu ajoutes des fichiers dans `icons/` ou `ui/`, ajoute-les aussi à la liste `PRECACHE` de `sw.js` et change `CACHE`.
 
 ## Crédits
 

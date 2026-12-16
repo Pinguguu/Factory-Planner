@@ -14,7 +14,7 @@ const UI = {
   fr: {
     planner: 'Planificateur', add: 'Ajouter', addTip: 'Ajouter une machine', undo: 'Annuler', redo: 'Rétablir',
     roundTip: 'Arrondir les machines (horloge ajustée)', fit: 'Ajuster la vue', snap: 'Magnétisme de grille', newTip: 'Nouvelle usine', facTip: 'Mes usines', facDefault: 'Nouvelle usine', facCreated: 'Usine créée', facRename: 'Nom de l’usine', facCopy: 'copie', facDelete: 'Supprimer l’usine', facList: 'Mes usines', facNodes: 'éléments', facRenameTip: 'Renommer', facDupTip: 'Dupliquer', facDelTip: 'Supprimer', facNew: 'Nouvelle usine', saveFull: 'Stockage du navigateur plein : exporte des usines puis supprime-les', 
-    export: 'Exporter (.json)', import: 'Importer (.json)', help: 'Aide et raccourcis',
+    install: 'Installer', installTip: 'Installer Factory Planner comme une application (fenêtre à part, fonctionne hors ligne)', installed: 'Factory Planner est installé', export: 'Exporter (.json)', import: 'Importer (.json)', help: 'Aide et raccourcis',
     summary: 'Bilan de l’usine', power: 'Énergie', consumed: 'Consommée', produced: 'Produite', net: 'Bilan net', peak: 'max',
     vFactory: 'Usine', vMap: 'Carte', mapTitle: 'Carte des ressources', mapShow: 'Afficher', mapAll: 'Tous', mapFree: 'Libres', mapUsedOnly: 'Utilisés',
     mapNode: 'Filon', mapGeyser: 'Geyser', mapSat: 'Puits de ressource', mapWell: 'Gisement de puits', mapSats: 'Puits', mapRate: 'Débit',
@@ -56,7 +56,7 @@ const UI = {
   en: {
     planner: 'Planner', add: 'Add', addTip: 'Add a machine', undo: 'Undo', redo: 'Redo',
     roundTip: 'Round machine counts (adjust clock)', fit: 'Fit view', snap: 'Snap to grid', newTip: 'New factory', facTip: 'My factories', facDefault: 'New factory', facCreated: 'Factory created', facRename: 'Factory name', facCopy: 'copy', facDelete: 'Delete factory', facList: 'My factories', facNodes: 'items', facRenameTip: 'Rename', facDupTip: 'Duplicate', facDelTip: 'Delete', facNew: 'New factory', saveFull: 'Browser storage full: export some factories, then delete them', 
-    export: 'Export (.json)', import: 'Import (.json)', help: 'Help & shortcuts',
+    install: 'Install', installTip: 'Install Factory Planner as an app (own window, works offline)', installed: 'Factory Planner is installed', export: 'Export (.json)', import: 'Import (.json)', help: 'Help & shortcuts',
     summary: 'Factory summary', power: 'Power', consumed: 'Consumed', produced: 'Produced', net: 'Net balance', peak: 'peak',
     vFactory: 'Factory', vMap: 'Map', mapTitle: 'Resource map', mapShow: 'Show', mapAll: 'All', mapFree: 'Free', mapUsedOnly: 'Used',
     mapNode: 'Node', mapGeyser: 'Geyser', mapSat: 'Resource well', mapWell: 'Well site', mapSats: 'Wells', mapRate: 'Rate',
@@ -1625,6 +1625,7 @@ $('#topbar').addEventListener('click', e => {
   else if (a === 'round') roundSel();
   else if (a === 'fit') fitView();
   else if (a === 'snap') toggleSnap();
+  else if (a === 'install') installApp();
   else if (a === 'new') newFactory();
   else if (a === 'factories') toggleFacMenu();
   else if (a === 'export') {
@@ -1715,3 +1716,16 @@ render();
 if (localStorage.getItem('fp.view') === 'map') setView('map');
 window.__fp = { get S() { return S; }, get FAC() { return FAC; }, computePlan, buildFromPlan, PL, simplex, F: () => F, openPop: id => openPop(MAP_BY_ID[id]) };
 })();
+
+/* =====================================================================
+   INSTALLABLE APP (PWA)
+   ===================================================================== */
+let installEvt = null;
+function installApp() {
+  if (!installEvt) return;
+  installEvt.prompt();
+  installEvt.userChoice.finally(() => { installEvt = null; $('[data-act=install]').hidden = true; });
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('[data-act=install]').hidden = false; });
+addEventListener('appinstalled', () => { installEvt = null; $('[data-act=install]').hidden = true; toast(t('installed')); });
+if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
