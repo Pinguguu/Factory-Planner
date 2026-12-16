@@ -598,6 +598,8 @@ function ensureItemList() {
   dl.innerHTML = ITEMS.map(tn).sort((a, b) => a.localeCompare(b, lang)).map(s => `<option value="${esc(s)}">`).join('');
 }
 const insp = $('#inspector');
+// changing the clock keeps the output constant: more speed -> fewer machines
+function setClock(n, c) { const tot = (n.count || 0) * (n.clock || 1); n.clock = c; if (n.count) n.count = +(tot / c).toFixed(6); }
 insp.addEventListener('change', e => {
   if (e.target.dataset.lim) { const ed = S.edges.find(x => x.id === e.target.dataset.lim); if (!ed) return; commit(); const v = +e.target.value; if (v > 0) ed.limit = v; else delete ed.limit; render(); return; }
   const fEl = e.target.closest('[data-f]'); if (!fEl) return;
@@ -606,7 +608,7 @@ insp.addEventListener('change', e => {
   commit();
   if (k === 'recipe') changeRecipe(n, v);
   else if (k === 'count') n.count = Math.max(0, +v || 0);
-  else if (k === 'clock' || k === 'clockR') n.clock = Math.min(2.5, Math.max(0.01, (+v || 100) / 100));
+  else if (k === 'clock' || k === 'clockR') setClock(n, Math.min(2.5, Math.max(0.01, (+v || 100) / 100)));
   else if (k === 'rate') n.rate = Math.max(0, +v || 0);
   else if (k === 'target') n.target = Math.max(0, +v || 0) || null;
   else if (k === 'item') { const it = itemFromLabel(v); if (it && it !== n.item) { S.edges = S.edges.filter(x => x.from !== n.id && x.to !== n.id); n.item = it; } }
@@ -616,7 +618,8 @@ insp.addEventListener('input', e => {
   if (e.target.dataset.f !== 'clockR') return;
   const n = byId([...sel][0]); if (!n) return;
   if (!insp._dragging) { commit(); insp._dragging = true; }
-  n.clock = +e.target.value / 100;
+  setClock(n, +e.target.value / 100);
+  const cn = insp.querySelector('[data-f=count]'); if (cn) cn.value = +n.count.toFixed(4);
   solveFlows(); nodesEl.querySelector(`[data-id="${n.id}"]`).outerHTML = nodeHTML(n); renderEdges(); renderSummary();
   const c = insp.querySelector('[data-f=clock]'); if (c) c.value = e.target.value;
 });
