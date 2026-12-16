@@ -19,7 +19,7 @@ const UI = {
     vFactory: 'Usine', vMap: 'Carte', mapTitle: 'Carte des ressources', mapShow: 'Afficher', mapAll: 'Tous', mapFree: 'Libres', mapUsedOnly: 'Utilisés',
     mapNode: 'Filon', mapGeyser: 'Geyser', mapSat: 'Puits de ressource', mapWell: 'Gisement de puits', mapSats: 'Puits', mapRate: 'Débit',
     mapAdd: 'Ajouter à l’usine', mapAddWell: 'Ajouter les puits', mapGoto: 'Voir dans l’usine', mapUnlink: 'Délier', mapUsed: 'UTILISÉ', mapAdded: 'ajouté(s) à l’usine',
-    balLimit: 'Calé sur', balUp: 'élément(s) en amont mis à jour', balNothing: 'Aucune connexion pour caler cette machine.', balSrc: 'sources augmentées', split: 'Répartition', splitMax: 'Débit maximum (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'Tout en auto', splitTo: 'Vers', splitHelp: 'En auto, la sortie est partagée comme un répartiteur : à parts égales, chaque machine prend ce dont elle a besoin et le reste passe aux autres. Fixe un maximum pour réserver ou limiter un débit.', boosts: 'Améliorations', noBoost: 'Aucun fragment ni Somersloop', slugsEq: 'Soit en limaces :', mapShowOn: 'Voir sur la carte', mapNoData: 'Les données des filons n’ont pas pu être chargées. Recharge la page sans cache (Cmd + Maj + R).', mapOcNote: 'à 250 % (plafonné par le convoyeur Mk.6)',
+    balLimit: 'Calé sur', balUp: 'élément(s) en amont mis à jour', balDn: 'élément(s) mis à jour jusqu’au produit final', balNothing: 'Aucune connexion pour caler cette machine.', balSrc: 'sources augmentées', split: 'Répartition', splitMax: 'Débit maximum (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'Tout en auto', splitTo: 'Vers', splitHelp: 'En auto, la sortie est partagée comme un répartiteur : à parts égales, chaque machine prend ce dont elle a besoin et le reste passe aux autres. Fixe un maximum pour réserver ou limiter un débit.', boosts: 'Améliorations', noBoost: 'Aucun fragment ni Somersloop', slugsEq: 'Soit en limaces :', mapShowOn: 'Voir sur la carte', mapNoData: 'Les données des filons n’ont pas pu être chargées. Recharge la page sans cache (Cmd + Maj + R).', mapOcNote: 'à 250 % (plafonné par le convoyeur Mk.6)',
     mapHelp: 'Clique un filon pour l’ajouter à ton usine avec sa pureté. Les filons déjà utilisés sont entourés d’orange. Glisser pour déplacer, molette ou pincer pour zoomer, double-clic pour zoomer, M pour changer de vue.',
     problems: 'Problèmes', cascade: 'machine(s) ralentie(s) en aval', noProblem: 'Aucun problème détecté', starved: 'Manque', missing: 'manque', surplusBlocked: 'Surplus bloqué',
     overBelt: 'Débit au-delà du convoyeur Mk.6', overPipe: 'Débit au-delà du tuyau Mk.2',
@@ -60,7 +60,7 @@ const UI = {
     vFactory: 'Factory', vMap: 'Map', mapTitle: 'Resource map', mapShow: 'Show', mapAll: 'All', mapFree: 'Free', mapUsedOnly: 'Used',
     mapNode: 'Node', mapGeyser: 'Geyser', mapSat: 'Resource well', mapWell: 'Well site', mapSats: 'Wells', mapRate: 'Rate',
     mapAdd: 'Add to factory', mapAddWell: 'Add the wells', mapGoto: 'Show in factory', mapUnlink: 'Unlink', mapUsed: 'USED', mapAdded: 'added to the factory',
-    balLimit: 'Matched to', balUp: 'upstream item(s) updated', balNothing: 'No connection to match this machine to.', balSrc: 'sources raised', split: 'Split', splitMax: 'Maximum rate (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'All auto', splitTo: 'To', splitHelp: 'In auto, the output is shared like a splitter: evenly, each machine takes what it needs and the rest goes to the others. Set a maximum to reserve or cap a flow.', boosts: 'Boosts', noBoost: 'No shards or Somersloops', slugsEq: 'In slugs:', mapShowOn: 'Show on map', mapNoData: 'Node data could not be loaded. Reload the page without cache (Cmd + Shift + R).', mapOcNote: 'at 250% (capped by Mk.6 belt)',
+    balLimit: 'Matched to', balUp: 'upstream item(s) updated', balDn: 'item(s) updated down to the final product', balNothing: 'No connection to match this machine to.', balSrc: 'sources raised', split: 'Split', splitMax: 'Maximum rate (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'All auto', splitTo: 'To', splitHelp: 'In auto, the output is shared like a splitter: evenly, each machine takes what it needs and the rest goes to the others. Set a maximum to reserve or cap a flow.', boosts: 'Boosts', noBoost: 'No shards or Somersloops', slugsEq: 'In slugs:', mapShowOn: 'Show on map', mapNoData: 'Node data could not be loaded. Reload the page without cache (Cmd + Shift + R).', mapOcNote: 'at 250% (capped by Mk.6 belt)',
     mapHelp: 'Click a node to add it to your factory with its purity. Nodes already in use are ringed in orange. Drag to pan, wheel or pinch to zoom, double-click to zoom in, M to switch view.',
     problems: 'Problems', cascade: 'machine(s) slowed down downstream', noProblem: 'No problem detected', starved: 'Shortage', missing: 'missing', surplusBlocked: 'Backed-up surplus',
     overBelt: 'Flow exceeds Mk.6 belt', overPipe: 'Flow exceeds Mk.2 pipe',
@@ -584,8 +584,12 @@ insp.addEventListener('click', e => {
   if (b.dataset.autoe) { const ed = S.edges.find(x => x.id === b.dataset.autoe); if (ed && ed.limit) { commit(); delete ed.limit; render(); } return; }
   if (b.dataset.autoall) { const [nid, item] = b.dataset.autoall.split('|'); commit(); S.edges.forEach(x => { if (x.from === nid && x.item === item) delete x.limit; }); render(); return; }
   const n = byId([...sel][0]);
-  if (b.dataset.variant) { commit(); n.variant = b.dataset.variant; render(); }
-  else if (b.dataset.purity) { commit(); n.purity = b.dataset.purity; render(); }
+  if (b.dataset.variant || b.dataset.purity) {
+    commit(); if (b.dataset.variant) n.variant = b.dataset.variant; else n.purity = b.dataset.purity;
+    // an extractor's output changed: carry it down to the final products
+    const dn = !F.nodeR[n.id].ins.length && S.edges.some(e => e.from === n.id) ? (solveFlows(), propagateDown(n)) : 0;
+    render(); if (dn) toast(`${dn} ${t('balDn')}`);
+  }
   else if (b.dataset.sloop) { commit(); const v = +b.dataset.sloop; n.sloops = n.sloops === v ? v - 1 : v; render(); }
   else if (b.dataset.i === 'del') deleteSel();
   else if (b.dataset.i === 'delEdge') { commit(); S.edges = S.edges.filter(x => x.id !== selEdge); selEdge = null; render(); }
@@ -646,25 +650,70 @@ function demandFor(id, item) {
   const cons = uniq(S.edges.filter(e => e.from === id && e.item === item).map(e => e.to));
   if (!cons.length) return null;
   let demand = 0;
-  cons.forEach(cid => { const c = byId(cid); const C = F.ports[cid + '<' + item]; if (c.type === 'sink') demand += +c.target || 0; else demand += C.base; });
+  cons.forEach(cid => { const c = byId(cid); const C = F.ports[cid + '<' + item]; if (!C) return; if (c.type === 'sink') demand += +c.target || 0; else demand += C.base; });
   const others = uniq(S.edges.filter(e => e.item === item && e.from !== id && cons.includes(e.to)).map(e => e.from))
     .reduce((a, pid) => a + F.ports[pid + '>' + item].flow, 0);
   return Math.max(0, demand - others);
 }
 /* walk up the production line from n, re-matching every upstream machine (and source) to its new demand */
-function propagateUp(n) {
-  const anc = new Set(), q = [n.id];
-  while (q.length) { const id = q.shift(); S.edges.forEach(e => { if (e.to === id && e.from !== n.id && !anc.has(e.from)) { anc.add(e.from); q.push(e.from); } }); }
-  const done = new Set([n.id]); let changed = 0;
-  while (done.size < anc.size + 1) {
+function propagateUp(n) { return upPass([n.id], new Set([n.id])); }
+/* re-match every node above `starts` (not crossing `exclude`) to its demand, consumers first */
+function upPass(starts, exclude) {
+  const anc = new Set(), q = [...starts];
+  while (q.length) { const id = q.shift(); S.edges.forEach(e => { if (e.to === id && !exclude.has(e.from) && !anc.has(e.from)) { anc.add(e.from); q.push(e.from); } }); }
+  const done = new Set(); let changed = 0;
+  while (done.size < anc.size) {
     const rest = [...anc].filter(id => !done.has(id));
-    // a node is ready once every consumer of it that sits in this line has been updated
-    const ready = rest.find(id => S.edges.every(e => e.from !== id || !(anc.has(e.to) || e.to === n.id) || done.has(e.to))) || rest[0];
+    const ready = rest.find(id => S.edges.every(e => e.from !== id || !anc.has(e.to) || done.has(e.to))) || rest[0];
     done.add(ready);
     const u = byId(ready); solveFlows();
     if (u.type === 'recipe') { const r = downCount(u); if (r && Math.abs(r.count - u.count) > 1e-9) { u.count = r.count; changed++; } }
     else if (u.type === 'source') { const r = demandFor(u.id, u.item); if (r != null && Math.abs(r - (+u.rate || 0)) > 1e-9) { u.rate = +r.toFixed(4); changed++; } }
   }
+  return changed;
+}
+/* share of producer port P's full output that consumer `tid` gets when every consumer scales in proportion */
+function propShare(P, tid, base0 = {}) {
+  const bs = ed => base0[ed.C.n.id + '<' + ed.C.item] ?? ed.C.base;
+  let rest = P.base, got = 0;
+  for (const ed of P.edges.filter(ed => ed.limit != null)) { const v = Math.min(ed.limit, rest); rest -= v; if (ed.C.n.id === tid) got += v; }
+  const pool = P.edges.filter(ed => ed.limit == null && !ed.C.sink);
+  const B = pool.reduce((a, ed) => a + bs(ed), 0);
+  const mine = pool.filter(ed => ed.C.n.id === tid);
+  if (!mine.length) return got;
+  if (B > 1e-12) return got + rest * mine.reduce((a, ed) => a + bs(ed), 0) / B;
+  return got + rest * mine.length / pool.length;
+}
+/* walk down from n: every downstream machine is scaled to what now reaches it, down to the final products;
+   inputs coming from other branches are then re-matched upward so they keep up */
+function propagateDown(n) {
+  const chain = new Set([n.id]), q = [n.id];
+  while (q.length) { const id = q.shift(); S.edges.forEach(e => { if (e.from === id && !chain.has(e.to)) { chain.add(e.to); q.push(e.to); } }); }
+  const done = new Set([n.id]); let changed = 0;
+  // consumers keep the proportions they had before the change
+  solveFlows(); const base0 = {}; for (const k in F.ports) if (F.ports[k].dir === 'in') base0[k] = F.ports[k].base;
+  while (done.size < chain.size) {
+    const rest = [...chain].filter(id => !done.has(id));
+    const ready = rest.find(id => S.edges.every(e => e.to !== id || !chain.has(e.from) || done.has(e.from))) || rest[0];
+    done.add(ready);
+    const u = byId(ready); if (u.type !== 'recipe') continue;
+    solveFlows();
+    const unit = nodeRates({ ...u, count: 1 });
+    let cnt = null;
+    for (const i of unit.ins) {
+      if (i.rate <= 0) continue;
+      const sups = [...new Set(S.edges.filter(e => e.to === u.id && e.item === i.item).map(e => e.from))];
+      if (!sups.some(id => chain.has(id))) continue;
+      const avail = sups.reduce((a, id) => { const P = F.ports[id + '>' + i.item]; return a + (chain.has(id) ? propShare(P, u.id, base0) : P.flow); }, 0);
+      const c = avail / i.rate; if (cnt == null || c < cnt) cnt = c;
+    }
+    if (cnt != null && Math.abs(cnt - u.count) > 1e-9) { u.count = Math.max(0, cnt); changed++; }
+  }
+  // side inputs (water, canisters, …) follow the new demand
+  const side = [...chain].filter(id => S.edges.some(e => e.to === id && !chain.has(e.from)));
+  changed += upPass(side, chain);
+  solveFlows();
+  for (const id of chain) { const u = byId(id); if (u.type === 'sink' && u.target) { const v = Math.floor(F.ports[id + '<' + u.item].recv * 1e4 + 1e-6) / 1e4; if (Math.abs(v - u.target) > 1e-6) { u.target = v; changed++; } } }
   return changed;
 }
 function balance(n, mode) {
@@ -692,6 +741,10 @@ function balance(n, mode) {
       if (count == null || c < count) { count = c; limit = { item: i.item, v: avail }; }
     }
   }
+  if (count == null && mode === 'up' && !unit.ins.length) {
+    commit(); const dn = propagateDown(n); render();
+    toast(dn ? `${dn} ${t('balDn')}` : t('balNothing')); return;
+  }
   if (count == null) { toast(t('balNothing')); return; }
   commit();
   n.count = Math.max(0, count);
@@ -705,8 +758,9 @@ function balance(n, mode) {
     const need = r.i.rate * n.count - r.avail;
     if (need > 1e-9) { const s = byId(r.sups[0]); s.rate = +((+s.rate || 0) + need).toFixed(4); }
   }
+  const dn = propagateDown(n);
   render();
-  toast(`${t('balLimit')} ${tn(limit.item)} · ${fmt(limit.v)}${t('perMin')}${srcRaise.some(r => r.i.rate * n.count > r.avail + 1e-9) ? ' · ' + t('balSrc') : ''}`);
+  toast(`${limit ? `${t('balLimit')} ${tn(limit.item)} · ${fmt(limit.v)}${t('perMin')}` : ''}${srcRaise.some(r => r.i.rate * n.count > r.avail + 1e-9) ? ' · ' + t('balSrc') : ''}${dn ? ` · ${dn} ${t('balDn')}` : ''}`);
 }
 
 /* =====================================================================
