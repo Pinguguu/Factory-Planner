@@ -34,6 +34,7 @@ const UI = {
     inputs: 'Entrées', outputs: 'Sorties', round: 'Arrondir', balanceDown: 'Caler sur la demande', balanceUp: 'Caler sur l’apport',
     del: 'Supprimer', dup: 'Dupliquer', selected: 'éléments sélectionnés', efficiency: 'Efficacité', received: 'reçu',
     edge: 'Connexion', flow: 'Débit', belt: 'Convoyeur conseillé', pipe: 'Tuyau conseillé',
+    plRecipe: 'Recette', plAuto: 'Auto', plRecipeTip: 'Recette utilisée pour produire cet objectif (Auto = meilleur choix parmi les recettes autorisées)',
     plTitle: 'Planificateur automatique', plTargets: 'Objectifs de production', plAddTarget: 'Ajouter un objectif',
     plAvail: 'Entrées déjà disponibles', plAvailHelp: 'Objets que tu livres déjà à cette usine (gratuits jusqu’au débit indiqué).',
     plAddAvail: 'Ajouter une entrée', plAlts: 'Recettes alternatives débloquées', all: 'Toutes', noneBtn: 'Aucune',
@@ -75,6 +76,7 @@ const UI = {
     inputs: 'Inputs', outputs: 'Outputs', round: 'Round', balanceDown: 'Match demand', balanceUp: 'Match supply',
     del: 'Delete', dup: 'Duplicate', selected: 'items selected', efficiency: 'Efficiency', received: 'received',
     edge: 'Connection', flow: 'Flow', belt: 'Suggested belt', pipe: 'Suggested pipe',
+    plRecipe: 'Recipe', plAuto: 'Auto', plRecipeTip: 'Recipe used to make this target (Auto = best choice among allowed recipes)',
     plTitle: 'Automatic planner', plTargets: 'Production targets', plAddTarget: 'Add a target',
     plAvail: 'Inputs already available', plAvailHelp: 'Items you already deliver to this factory (free up to the given rate).',
     plAddAvail: 'Add an input', plAlts: 'Unlocked alternate recipes', all: 'All', noneBtn: 'None',
@@ -1062,6 +1064,8 @@ function simplex(c, rows, n) {
     if (type === '>=' && b === 0) { const na = new Map(); a.forEach((v, k) => na.set(k, -v)); a = na; type = '<='; }
     return { a, b, type };
   });
+  // anti-cycling: perturb degenerate rows by tiny distinct amounts
+  R.forEach((r, i) => { if (r.type === '<=' && r.b < 1e-9) r.b += 1e-7 * (1 + ((i * 7919) % 997) / 997); });
   const m = R.length;
   let nSl = 0, nAr = 0;
   R.forEach(r => { if (r.type !== '=') nSl++; if (r.type !== '<=') nAr++; });
@@ -1090,7 +1094,7 @@ function simplex(c, rows, n) {
       for (let j = 0; j < N; j++) { if (!allowCol(j)) continue; if (obj[j] < best) { pc = j; best = obj[j]; if (bland) break; } }
       if (pc < 0) return true;
       let pr = -1, br = Infinity;
-      for (let i = 0; i < m; i++) { const v = T[i][pc]; if (v > 1e-9) { const q = T[i][N] / v; if (q < br - 1e-12 || (bland && Math.abs(q - br) < 1e-12 && basis[i] < basis[pr])) { br = q; pr = i; } } }
+      for (let i = 0; i < m; i++) { const v = T[i][pc]; if (v > 1e-9) { const q = T[i][N] / v; if (q < br - 1e-11 || (bland && Math.abs(q - br) <= 1e-11 && basis[i] < basis[pr])) { br = q; pr = i; } } }
       if (pr < 0) return false; // unbounded
       const f = obj[pc]; const prow = T[pr];
       pivot(pr, pc);
@@ -1127,8 +1131,9 @@ function computePlan() {
   const targets = PL.targets.filter(x => x.item && x.rate > 0);
   if (!targets.length) return { error: t('plNoTarget') };
   const alts = new Set(PL.alts);
-  const recipes = RECIPE_LIST.filter(r => !EXTRACT.has(r.Machine) && r.outs.length && !isGenRecipe(r) && r.Machine !== 'Space Elevator' && r.Machine !== 'FICSMAS Gift Tree'
-    && (!r.Ficsmas || PL.ficsmas) && (!r.Alternate || alts.has(r.Name)) && (PL.conv || !(r.Machine === 'Converter' && r.outs.some(o => RAW.has(o.item)))));
+  const forced = new Set(targets.filter(x => x.recipe && RECIPES[x.recipe]).map(x => x.recipe));
+  const recipes = RECIPE_LIST.filter(r => forced.has(r.Name) || (!EXTRACT.has(r.Machine) && r.outs.length && !isGenRecipe(r) && r.Machine !== 'Space Elevator' && r.Machine !== 'FICSMAS Gift Tree'
+    && (!r.Ficsmas || PL.ficsmas) && (!r.Alternate || alts.has(r.Name)) && (PL.conv || !(r.Machine === 'Converter' && r.outs.some(o => RAW.has(o.item))))));
   const producible = new Set(recipes.flatMap(r => r.outs.map(o => o.item)));
   const items = new Set([...recipes.flatMap(r => [...r.ins, ...r.outs].map(p => p.item)), ...targets.map(x => x.item)]);
   const cols = []; // {kind, recipe|item, cost}
@@ -1150,10 +1155,18 @@ function computePlan() {
     if (c.kind === 'recipe') { c.r.ins.forEach(p => { const m = rows[itemIdx[p.item]].a; m.set(j, (m.get(j) || 0) - p.rate); }); c.r.outs.forEach(p => { const m = rows[itemIdx[p.item]].a; m.set(j, (m.get(j) || 0) + p.rate); }); }
     else rows[itemIdx[c.item]].a.set(j, 1);
   });
+  // forced recipe per target: that recipe must make at least the target amount
+  const need = {};
+  targets.forEach(x => { if (forced.has(x.recipe)) need[x.recipe + '\n' + x.item] = (need[x.recipe + '\n' + x.item] || 0) + +x.rate; });
+  for (const [k, b] of Object.entries(need)) {
+    const [rn, item] = k.split('\n'); const j = cols.findIndex(c => c.kind === 'recipe' && c.r.Name === rn);
+    const out = j >= 0 && cols[j].r.outs.find(o => o.item === item);
+    if (out) capRows.push({ a: new Map([[j, out.rate]]), type: '>=', b });
+  }
   const x = simplex(cols.map(c => c.cost), [...rows, ...capRows], cols.length);
   if (!x) return { error: t('plInfeasible') };
   const res = { recipes: [], imports: {}, targets, cols, x };
-  cols.forEach((c, j) => { const v = x[j]; if (v < 1e-7) return; if (c.kind === 'recipe') res.recipes.push({ r: c.r, count: v }); else res.imports[c.item] = (res.imports[c.item] || 0) + v; });
+  cols.forEach((c, j) => { const v = x[j]; if (v < 1e-5) return; if (c.kind === 'recipe') res.recipes.push({ r: c.r, count: v }); else res.imports[c.item] = (res.imports[c.item] || 0) + v; });
   // stats
   let power = 0, machines = 0;
   res.recipes.forEach(o => { const n = makeRecipeNode(o.r.Name, 0, 0, { count: o.count }); if (PL.round) roundNode(n); power += nodePower(n); machines += Math.ceil(n.count - 1e-9); });
@@ -1244,6 +1257,16 @@ function itemRow(list, i, kind) {
   const x = list[i];
   return `<div class="tgt" data-kind="${kind}" data-i="${i}">${x.item ? img(x.item) : '<span></span>'}<input class="inp" data-ac="item" autocomplete="off" placeholder="${t('itemPh')}" data-pf="item" value="${x.item ? esc(tn(x.item)) : ''}"><input class="inp" type="number" min="0" step="any" data-pf="rate" value="${x.rate ?? ''}"><button class="xbtn" data-pa="rm" aria-label="${t('del')}">✕</button></div>`;
 }
+function recipesFor(item) {
+  return RECIPE_LIST.filter(r => r.outs.some(o => o.item === item) && !EXTRACT.has(r.Machine) && !isGenRecipe(r) && r.Machine !== 'Space Elevator' && r.Machine !== 'FICSMAS Gift Tree')
+    .sort((a, b) => (a.Alternate ? 1 : 0) - (b.Alternate ? 1 : 0) || tn(a.Name).localeCompare(tn(b.Name), lang));
+}
+function recipeChips(x, i) {
+  const rs = x.item ? recipesFor(x.item) : [];
+  if (rs.length < 2 && !(x.recipe && rs.length)) return '';
+  const chip = (name, label, on) => `<button class="chip rc${on ? ' on' : ''}" data-rcp="${i}" data-r="${esc(name)}">${label}</button>`;
+  return `<div class="rcps" data-tip="plRecipeTip"><span class="rl">${t('plRecipe')}</span>${chip('', t('plAuto'), !x.recipe)}${rs.map(r => chip(r.Name, `${r.Alternate ? `<span class="alt">${t('alt')}</span>` : ''}<span class="rn">${esc(tn(r.Name))}</span><span class="io">${r.ins.map(p => img(p.item)).join('')}</span>`, x.recipe === r.Name)).join('')}</div>`;
+}
 function altListHTML(filter = '') {
   const q = norm(filter);
   const alts = RECIPE_LIST.filter(r => r.Alternate && (!q || norm(tn(r.Name) + ' ' + r.Name + ' ' + r.outs.map(o => tn(o.item)).join(' ')).includes(q)));
@@ -1278,7 +1301,7 @@ function openPlanner() {
   if (PL.targets.some(x => x.item)) showPlanResult();
 }
 function drawPlRows() {
-  $('#plT').innerHTML = PL.targets.map((_, i) => itemRow(PL.targets, i, 'targets')).join('');
+  $('#plT').innerHTML = PL.targets.map((x, i) => itemRow(PL.targets, i, 'targets') + recipeChips(x, i)).join('');
   $('#plA').innerHTML = PL.avail.map((_, i) => itemRow(PL.avail, i, 'avail')).join('');
 }
 function updAltCount() { const c = $('#altCount'); if (c) c.textContent = `${PL.alts.length} / ${RECIPE_LIST.filter(r => r.Alternate).length}`; }
@@ -1298,7 +1321,14 @@ mbox.addEventListener('input', e => {
   const row = e.target.closest('.tgt'); if (!row) return;
   const list = PL[row.dataset.kind], i = +row.dataset.i;
   if (e.target.dataset.pf === 'rate') { list[i].rate = +e.target.value || 0; plLive(); }
-  else if (e.target.dataset.pf === 'item') { const it = itemFromLabel(e.target.value); if (it) { list[i].item = it; row.firstElementChild.outerHTML = img(it); plLive(); } }
+  else if (e.target.dataset.pf === 'item') {
+    const it = itemFromLabel(e.target.value);
+    if (it && it !== list[i].item) {
+      list[i].item = it; row.firstElementChild.outerHTML = img(it);
+      if (row.dataset.kind === 'targets') { delete list[i].recipe; const nx = row.nextElementSibling; if (nx && nx.classList.contains('rcps')) nx.outerHTML = ''; row.insertAdjacentHTML('afterend', recipeChips(list[i], i)); }
+      plLive();
+    }
+  }
 });
 mbox.addEventListener('change', e => {
   if (e.target.dataset.alt) { const n = e.target.dataset.alt; PL.alts = e.target.checked ? [...new Set([...PL.alts, n])] : PL.alts.filter(x => x !== n); updAltCount(); plLive(); }
@@ -1312,6 +1342,7 @@ mbox.addEventListener('click', e => {
   else if (a === 'addA') { PL.avail.push({ item: '', rate: 60 }); drawPlRows(); $$('#plA .tgt:last-child input')[0].focus(); }
   else if (a === 'rm') { const row = b.closest('.tgt'); PL[row.dataset.kind].splice(+row.dataset.i, 1); drawPlRows(); plLive(); }
   else if (a === 'altAll' || a === 'altNone') { const q = norm($('#altQ').value); const vis = RECIPE_LIST.filter(r => r.Alternate && (!q || norm(tn(r.Name) + ' ' + r.Name + ' ' + r.outs.map(o => tn(o.item)).join(' ')).includes(q))).map(r => r.Name); PL.alts = a === 'altAll' ? [...new Set([...PL.alts, ...vis])] : PL.alts.filter(x => !vis.includes(x)); $('#altList').innerHTML = altListHTML($('#altQ').value); updAltCount(); plLive(); }
+  else if (b.dataset.rcp != null) { const x = PL.targets[+b.dataset.rcp]; if (b.dataset.r) x.recipe = b.dataset.r; else delete x.recipe; $$('.chip', b.parentElement).forEach(c => c.classList.toggle('on', c === b)); plLive(); }
   else if (b.dataset.goal) { PL.goal = b.dataset.goal; $$('[data-goal]', mbox).forEach(x => x.classList.toggle('on', x === b)); plLive(); }
   else if (b.dataset.miner) { PL.miner = b.dataset.miner; $$('[data-miner]', mbox).forEach(x => x.classList.toggle('on', x === b)); plLive(); }
   else if (b.dataset.place) { PL.place = b.dataset.place; $$('[data-place]', mbox).forEach(x => x.classList.toggle('on', x === b)); savePL(); }
@@ -1679,5 +1710,5 @@ applyLang();
 renderFacName();
 render();
 if (localStorage.getItem('fp.view') === 'map') setView('map');
-window.__fp = { get S() { return S; }, get FAC() { return FAC; }, computePlan, buildFromPlan, PL, F: () => F, openPop: id => openPop(MAP_BY_ID[id]) };
+window.__fp = { get S() { return S; }, get FAC() { return FAC; }, computePlan, buildFromPlan, PL, simplex, F: () => F, openPop: id => openPop(MAP_BY_ID[id]) };
 })();

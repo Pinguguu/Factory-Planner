@@ -301,3 +301,11 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid var(--l
 .dd-i:hover{background:var(--panel2)}
 .dd-i.act{background:#33291f;border-left-color:var(--orange)}
 .dd-none{padding:10px 12px;color:var(--dim);font-style:italic}
+
+/* planner: recipe choice per target */
+.rcps{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:-2px 0 10px 34px}
+.rcps .rl{font:600 11px var(--head);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-right:4px}
+.chip.rc{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 8px;font-size:12px}
+.chip.rc .alt{font:700 9px var(--head);letter-spacing:.08em;padding:1px 4px;border-radius:2px;background:var(--orange);color:#1a1a1a}
+.chip.rc .io{display:inline-flex;gap:1px;opacity:.85}
+.chip.rc .io img{width:16px;height:16px}
