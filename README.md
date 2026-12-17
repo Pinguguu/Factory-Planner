@@ -37,6 +37,7 @@ L'application s'ouvre alors dans sa propre fenêtre et fonctionne hors ligne. Le
   - Un clic ajoute la foreuse ou l'extracteur à l'usine avec la bonne pureté. Les filons utilisés sont entourés d'orange.
   - Maj + clic ou Maj + glisser pour sélectionner plusieurs filons et les ajouter d'un coup. Les filons identiques (même ressource, même pureté) peuvent être regroupés sur une seule machine.
   - Une machine liée à des filons garde un extracteur par filon : son nombre est verrouillé et les recalculs de la ligne ajustent le cadencement (250 % maximum, avec un avertissement).
+  - Les filons utilisés par tes autres usines enregistrées apparaissent en bleu (« AUTRE USINE ») : ils ne peuvent pas être ajoutés une seconde fois, et « Ouvrir cette usine » bascule directement sur l’usine qui les exploite.
   - Bouton « Voir sur la carte » sur chaque extracteur relié à un filon.
 - Plusieurs usines sauvegardées automatiquement dans le navigateur (menu « Mes usines » : créer, basculer, renommer, dupliquer, supprimer), export et import `.json`.
 

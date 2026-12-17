@@ -18,7 +18,7 @@ const UI = {
     summary: 'Bilan de l’usine', power: 'Énergie', consumed: 'Consommée', produced: 'Produite', net: 'Bilan net', peak: 'max',
     vFactory: 'Usine', vMap: 'Carte', mapTitle: 'Carte des ressources', mapShow: 'Afficher', mapAll: 'Tous', mapFree: 'Libres', mapUsedOnly: 'Utilisés',
     mapNode: 'Filon', mapGeyser: 'Geyser', mapSat: 'Puits de ressource', mapWell: 'Gisement de puits', mapSats: 'Puits', mapRate: 'Débit',
-    mapAdd: 'Ajouter à l’usine', mapAddWell: 'Ajouter les puits', mapGoto: 'Voir dans l’usine', mapUnlink: 'Délier', mapUsed: 'UTILISÉ', mapAdded: 'ajouté(s) à l’usine', mapMulti: 'filon(s) sélectionné(s)', mapGroup: 'Regrouper les filons identiques', mapGroupTip: 'Même ressource, même pureté : une seule machine avec le nombre de foreuses correspondant', mapAddSel: 'Ajouter à l’usine', mapClearSel: 'Vider', mapMachines: 'machine(s)', mapUsedSkip: 'déjà utilisé(s), ignoré(s)',
+    mapAdd: 'Ajouter à l’usine', mapAddWell: 'Ajouter les puits', mapGoto: 'Voir dans l’usine', mapUnlink: 'Délier', mapUsed: 'UTILISÉ', mapUsedOther: 'AUTRE USINE', mapUsedBy: 'Utilisé par', mapOpenFac: 'Ouvrir cette usine', mapOpened: 'Usine ouverte :', mapAdded: 'ajouté(s) à l’usine', mapMulti: 'filon(s) sélectionné(s)', mapGroup: 'Regrouper les filons identiques', mapGroupTip: 'Même ressource, même pureté : une seule machine avec le nombre de foreuses correspondant', mapAddSel: 'Ajouter à l’usine', mapClearSel: 'Vider', mapMachines: 'machine(s)', mapUsedSkip: 'déjà utilisé(s), ignoré(s)',
     balLimit: 'Calé sur', balUp: 'élément(s) en amont mis à jour', balLine: 'élément(s) de la ligne mis à jour', lockTip: 'Une machine par filon : nombre verrouillé, seul le cadencement change', lockHelp: 'Lié à des filons : le nombre de machines est verrouillé, les recalculs ajustent le cadencement.', capHit: 'Filons au maximum (250 %)', wantTip: 'Tape la quantité voulue : toute la ligne de production se met à jour', wantHelp: 'Modifie une quantité : les machines en amont et en aval se recalculent.', balDn: 'élément(s) mis à jour jusqu’au produit final', balNothing: 'Aucune connexion pour caler cette machine.', balSrc: 'sources augmentées', split: 'Répartition', splitMax: 'Débit maximum (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'Tout en auto', splitTo: 'Vers', splitHelp: 'En auto, la sortie est partagée comme un répartiteur : à parts égales, chaque machine prend ce dont elle a besoin et le reste passe aux autres. Fixe un maximum pour réserver ou limiter un débit.', boosts: 'Améliorations', noBoost: 'Aucun fragment ni Somersloop', slugsEq: 'Soit en limaces :', mapShowOn: 'Voir sur la carte', mapNoData: 'Les données des filons n’ont pas pu être chargées. Recharge la page sans cache (Cmd + Maj + R).', mapOcNote: 'à 250 % (plafonné par le convoyeur Mk.6)',
     mapHelp: 'Clique un filon pour l’ajouter à ton usine avec sa pureté. Maj + clic ou Maj + glisser pour en sélectionner plusieurs et les ajouter d’un coup, regroupés par ressource et pureté. Les filons déjà utilisés sont entourés d’orange. Glisser pour déplacer, molette ou pincer pour zoomer, double-clic pour zoomer, M pour changer de vue.',
     problems: 'Problèmes', cascade: 'machine(s) ralentie(s) en aval', noProblem: 'Aucun problème détecté', starved: 'Manque', missing: 'manque', surplusBlocked: 'Surplus bloqué',
@@ -61,7 +61,7 @@ const UI = {
     summary: 'Factory summary', power: 'Power', consumed: 'Consumed', produced: 'Produced', net: 'Net balance', peak: 'peak',
     vFactory: 'Factory', vMap: 'Map', mapTitle: 'Resource map', mapShow: 'Show', mapAll: 'All', mapFree: 'Free', mapUsedOnly: 'Used',
     mapNode: 'Node', mapGeyser: 'Geyser', mapSat: 'Resource well', mapWell: 'Well site', mapSats: 'Wells', mapRate: 'Rate',
-    mapAdd: 'Add to factory', mapAddWell: 'Add the wells', mapGoto: 'Show in factory', mapUnlink: 'Unlink', mapUsed: 'USED', mapAdded: 'added to the factory', mapMulti: 'node(s) selected', mapGroup: 'Group identical nodes', mapGroupTip: 'Same resource, same purity: one machine with the matching number of extractors', mapAddSel: 'Add to factory', mapClearSel: 'Clear', mapMachines: 'machine(s)', mapUsedSkip: 'already in use, skipped',
+    mapAdd: 'Add to factory', mapAddWell: 'Add the wells', mapGoto: 'Show in factory', mapUnlink: 'Unlink', mapUsed: 'USED', mapUsedOther: 'OTHER FACTORY', mapUsedBy: 'Used by', mapOpenFac: 'Open this factory', mapOpened: 'Opened factory:', mapAdded: 'added to the factory', mapMulti: 'node(s) selected', mapGroup: 'Group identical nodes', mapGroupTip: 'Same resource, same purity: one machine with the matching number of extractors', mapAddSel: 'Add to factory', mapClearSel: 'Clear', mapMachines: 'machine(s)', mapUsedSkip: 'already in use, skipped',
     balLimit: 'Matched to', balUp: 'upstream item(s) updated', balLine: 'item(s) in the line updated', lockTip: 'One machine per node: count is locked, only the clock changes', lockHelp: 'Linked to resource nodes: the machine count is locked, recalculations adjust the clock.', capHit: 'Nodes maxed out (250%)', wantTip: 'Type the rate you want: the whole production line updates', wantHelp: 'Change a rate: upstream and downstream machines are recalculated.', balDn: 'item(s) updated down to the final product', balNothing: 'No connection to match this machine to.', balSrc: 'sources raised', split: 'Split', splitMax: 'Maximum rate (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'All auto', splitTo: 'To', splitHelp: 'In auto, the output is shared like a splitter: evenly, each machine takes what it needs and the rest goes to the others. Set a maximum to reserve or cap a flow.', boosts: 'Boosts', noBoost: 'No shards or Somersloops', slugsEq: 'In slugs:', mapShowOn: 'Show on map', mapNoData: 'Node data could not be loaded. Reload the page without cache (Cmd + Shift + R).', mapOcNote: 'at 250% (capped by Mk.6 belt)',
     mapHelp: 'Click a node to add it to your factory with its purity. Shift + click or Shift + drag to select several and add them at once, grouped by resource and purity. Nodes already in use are ringed in orange. Drag to pan, wheel or pinch to zoom, double-click to zoom in, M to switch view.',
     problems: 'Problems', cascade: 'machine(s) slowed down downstream', noProblem: 'No problem detected', starved: 'Shortage', missing: 'missing', surplusBlocked: 'Backed-up surplus',
@@ -205,7 +205,7 @@ function saveNow() {
   catch (e) { toast(t('saveFull')); }
 }
 function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 250); }
-const saveFac = () => localStorage.setItem('fp.factories', JSON.stringify(FAC));
+const saveFac = () => { localStorage.setItem('fp.factories', JSON.stringify(FAC)); if (typeof OTHER !== 'undefined' && OTHER && OTHER.n !== FAC.list.length) OTHER = null; };
 addEventListener('beforeunload', () => { if (saveT) saveNow(); });
 const snapshot = () => JSON.stringify({ nodes: S.nodes, edges: S.edges, nextId: S.nextId });
 function commit() { hist.push(snapshot()); if (hist.length > 150) hist.shift(); future.length = 0; }
@@ -1423,7 +1423,17 @@ let MV = JSON.parse(localStorage.getItem('fp.mapv') || 'null');
 let mapMode = false, mapSel = null, mapHover = null, mdrag = null, mapMulti = new Set(), mapFocus = new Set(), mapBox = null, mapGroup = localStorage.getItem('fp.mapgroup') !== '0';
 
 const mapIds = n => n.mapNodes || (n.mapNode ? [n.mapNode] : []);
-function usedMap() { const m = {}; S.nodes.forEach(n => mapIds(n).forEach(id => m[id] = n.id)); return m; }
+var OTHER = null;
+window.addEventListener('storage', e => { if (e.key && e.key.startsWith('fp.f')) { OTHER = null; if (mapMode) { drawMap(); renderMapFilters(); } } }); // map node id -> '@facId:nodeId' for the other saved factories (cached)
+function otherUsed() {
+  if (OTHER && OTHER.cur === FAC.cur) return OTHER.m;
+  const m = {};
+  FAC.list.forEach(f => { if (f.id === FAC.cur) return; try { const st = JSON.parse(localStorage.getItem('fp.f.' + f.id)); (st && st.nodes || []).forEach(n => mapIds(n).forEach(id => { if (!m[id]) m[id] = '@' + f.id + ':' + n.id; })); } catch (e) {} });
+  OTHER = { cur: FAC.cur, n: FAC.list.length, m }; return m;
+}
+function usedMap() { const m = { ...otherUsed() }; S.nodes.forEach(n => mapIds(n).forEach(id => m[id] = n.id)); return m; }
+const isOther = v => typeof v === 'string' && v[0] === '@';
+const otherFac = v => { const fid = v.slice(1, v.indexOf(':')); return FAC.list.find(f => f.id === fid); };
 function mapVisible(o, used) {
   if (o.k === 'core') { const sats = SATS[o.id] || []; return MF.items.includes(o.item) && sats.some(s => mapVisible(s, used)); }
   if (!MF.items.includes(o.item) || !MF.pur.includes(o.p)) return false;
@@ -1462,14 +1472,14 @@ function drawMap() {
     const sx = MV.x + o.px * MV.z, sy = MV.y + o.py * MV.z;
     if (sx < -30 || sy < -30 || sx > r.width + 30 || sy > r.height + 30) continue;
     const rr = o.k === 'sat' ? rad * 0.8 : rad;
-    const isUsed = !!used[o.id], isSel = mapMulti.has(o.id) || mapFocus.has(o.id) || mapSel === o.id || (mapSel && MAP_BY_ID[mapSel]?.k === 'core' && o.core === mapSel), isHov = mapHover === o.id;
+    const isUsed = !!used[o.id], isOth = isOther(used[o.id]), isSel = mapMulti.has(o.id) || mapFocus.has(o.id) || mapSel === o.id || (mapSel && MAP_BY_ID[mapSel]?.k === 'core' && o.core === mapSel), isHov = mapHover === o.id;
     c.beginPath(); c.arc(sx, sy, rr + 3, 0, Math.PI * 2);
     c.fillStyle = PUR_COL[o.p]; c.fill();
     c.beginPath(); c.arc(sx, sy, rr, 0, Math.PI * 2);
-    c.fillStyle = isUsed ? '#ffd2a6' : '#ece7dc'; c.fill();
+    c.fillStyle = isOth ? '#c9dbe6' : isUsed ? '#ffd2a6' : '#ece7dc'; c.fill();
     const im = iconImg(o.item);
     if (im.complete && im.naturalWidth) c.drawImage(im, sx - rr * 0.8, sy - rr * 0.8, rr * 1.6, rr * 1.6);
-    if (isUsed) { c.lineWidth = 2.5; c.strokeStyle = '#fa9549'; c.beginPath(); c.arc(sx, sy, rr + 6, 0, Math.PI * 2); c.stroke(); }
+    if (isUsed) { c.lineWidth = 2.5; c.strokeStyle = isOth ? '#5fa8d3' : '#fa9549'; if (isOth) c.setLineDash([4, 3]); c.beginPath(); c.arc(sx, sy, rr + 6, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); }
     if (isSel || isHov) { c.lineWidth = 2; c.strokeStyle = '#fff'; c.beginPath(); c.arc(sx, sy, rr + (isUsed ? 9 : 6), 0, Math.PI * 2); c.stroke(); }
   }
   if (mapBox) { const x = Math.min(mapBox.x0, mapBox.x1), y = Math.min(mapBox.y0, mapBox.y1), w = Math.abs(mapBox.x1 - mapBox.x0), h = Math.abs(mapBox.y1 - mapBox.y0);
@@ -1512,13 +1522,20 @@ function openPop(o) {
     body = `<div class="kv"><span class="k">${t('mapSats')}</span><span class="v">${sats.length}</span></div>
       <div class="kv"><span class="k">${t('purity')}</span><span class="v pdots">${['Impure', 'Normal', 'Pure'].filter(p => cnt[p]).map(p => `<i style="color:${PUR_COL[p]}">● ${cnt[p]}</i>`).join('')}</span></div>
       <div class="kv"><span class="k">${t('mapRate')}</span><span class="v">${fmt(tot)}<small>${t('perMin')}</small> → ${fmt(tot * 2.5)}<small>${t('perMin')}</small> (250 %)</span></div>`;
-    actions = free.length ? `<button class="btn primary" data-mp="addAll"><img src="ui/add.png" alt="">${t('mapAddWell')} (${free.length})</button>` : `<button class="btn" data-mp="goto">${t('mapGoto')}</button>`;
+    const own = sats.some(s => used[s.id] && !isOther(used[s.id]));
+    const facs = [...new Set(sats.map(s => used[s.id]).filter(isOther).map(v => otherFac(v)).filter(Boolean))];
+    actions = (free.length ? `<button class="btn primary" data-mp="addAll"><img src="ui/add.png" alt="">${t('mapAddWell')} (${free.length})</button>` : '')
+      + (own ? `<button class="btn" data-mp="goto">${t('mapGoto')}</button>` : '')
+      + facs.map(f => `<button class="btn" data-mp="openfac" data-fac="${f.id}"><img src="ui/waypoints.png" alt="">${esc(f.name)}</button>`).join('');
   } else {
     body = `<div class="kv"><span class="k">${t('purity')}</span><span class="v" style="color:${PUR_COL[o.p]};font-weight:600">${tn(o.p)}</span></div>${capacityHTML(o)}`;
-    actions = used[o.id] ? `<button class="btn" data-mp="goto">${t('mapGoto')}</button><button class="btn danger" data-mp="unlink">${t('mapUnlink')}</button>` : `<button class="btn primary" data-mp="add"><img src="ui/add.png" alt="">${t('mapAdd')}</button>`;
+    const u = used[o.id], of = isOther(u) && otherFac(u);
+    if (of) body += `<div class="kv"><span class="k">${t('mapUsedBy')}</span><span class="v" style="color:#5fa8d3;font-weight:600">${esc(of.name)}</span></div>`;
+    actions = of ? `<button class="btn" data-mp="openfac" data-fac="${of.id}"><img src="ui/waypoints.png" alt="">${t('mapOpenFac')}</button>`
+      : u ? `<button class="btn" data-mp="goto">${t('mapGoto')}</button><button class="btn danger" data-mp="unlink">${t('mapUnlink')}</button>` : `<button class="btn primary" data-mp="add"><img src="ui/add.png" alt="">${t('mapAdd')}</button>`;
   }
   mpop.innerHTML = `<button class="xbtn x" data-mp="close" aria-label="${t('close')}">✕</button>
-    <div class="ph">${img(mapIconName(o.item))}<div><div class="nm">${esc(tn(o.item))}${used[o.id] || (o.k === 'core' && (SATS[o.id] || []).some(s => used[s.id])) ? `<span class="used-tag">${t('mapUsed')}</span>` : ''}</div><div class="sb">${kind} · X ${fmt(o.x / 100)} m · Y ${fmt(o.y / 100)} m</div></div></div>
+    <div class="ph">${img(mapIconName(o.item))}<div><div class="nm">${esc(tn(o.item))}${(() => { const vs = o.k === 'core' ? (SATS[o.id] || []).map(s => used[s.id]) : [used[o.id]]; return vs.some(v => v && !isOther(v)) ? `<span class="used-tag">${t('mapUsed')}</span>` : vs.some(isOther) ? `<span class="used-tag oth">${t('mapUsedOther')}</span>` : ''; })()}</div><div class="sb">${kind} · X ${fmt(o.x / 100)} m · Y ${fmt(o.y / 100)} m</div></div></div>
     <div class="pb">${body}<div class="btns">${actions}</div></div>`;
   mpop.hidden = false; drawMap();
 }
@@ -1608,9 +1625,10 @@ mpop.addEventListener('click', e => {
   if (a === 'close') closePop();
   else if (a === 'add') { addFromMap([o]); openPop(o); }
   else if (a === 'addAll') { addFromMap((SATS[o.id] || []).filter(s => !used[s.id]), mapGroup); openPop(o); }
-  else if (a === 'unlink') { const id = used[o.id]; commit(); const n = byId(id); if (n) unlinkMap(n, o.id); render(); openPop(o); }
+  else if (a === 'openfac') { const fid = b.dataset.fac; switchFactory(fid); const u2 = usedMap(); const ids = (o.k === 'core' ? (SATS[o.id] || []).map(s => u2[s.id]) : [u2[o.id]]).filter(x => x && !isOther(x)); toast(`${t('mapOpened')} ${curFac().name}`); if (ids.length) { mapFocus = new Set(o.k === 'core' ? (SATS[o.id] || []).map(s => s.id) : [o.id]); } openPop(o); }
+  else if (a === 'unlink') { const id = used[o.id]; if (isOther(id)) return; commit(); const n = byId(id); if (n) unlinkMap(n, o.id); render(); openPop(o); }
   else if (a === 'goto') {
-    const ids = o.k === 'core' ? (SATS[o.id] || []).map(s => used[s.id]).filter(Boolean) : [used[o.id]];
+    const ids = (o.k === 'core' ? (SATS[o.id] || []).map(s => used[s.id]) : [used[o.id]]).filter(x => x && !isOther(x));
     setView('factory'); sel = new Set(ids); selEdge = null;
     const n = byId(ids[0]); if (n) { const r = canvas.getBoundingClientRect(); S.view.x = r.width / 2 - (n.x + W / 2) * S.view.z; S.view.y = r.height / 2 - (n.y + 60) * S.view.z; }
     render();
@@ -1743,8 +1761,8 @@ const curFac = () => FAC.list.find(f => f.id === FAC.cur);
 function resetSession() { hist.length = 0; future.length = 0; sel = new Set(); selEdge = null; }
 function switchFactory(id) {
   if (id === FAC.cur) return;
-  saveNow(); FAC.cur = id; saveFac();
-  S = load(id) || blank(); resetSession(); closeFacMenu(); render(); if (mapMode) drawMap(); renderFacName();
+  saveNow(); FAC.cur = id; saveFac(); OTHER = null;
+  S = load(id) || blank(); resetSession(); closeFacMenu(); render(); mapMulti.clear(); mapFocus.clear(); if (mapMode) { renderMultiBar(); renderMapFilters(); if (mapSel && MAP_BY_ID[mapSel]) openPop(MAP_BY_ID[mapSel]); else drawMap(); } renderFacName();
 }
 function uniqueName(base) { let n = base, i = 2; while (FAC.list.some(f => f.name === n)) n = `${base} ${i++}`; return n; }
 function newFactory(name, state) {
