@@ -27,6 +27,7 @@ L'application s'ouvre alors dans sa propre fenêtre et fonctionne hors ligne. Le
   - Un fil lâché dans le vide propose les recettes compatibles, déjà connectées et dimensionnées.
   - Sélection rectangulaire, copier-coller, annuler/rétablir, magnétisme de grille.
   - Cadencement, Somersloops, modèle de foreuse et pureté du gisement.
+  - Tape la quantité voulue d'un produit (sortie d'une machine ou objectif d'une sortie) : toute la ligne de production, en amont et en aval, se recalcule.
 - **Bilan en direct** :
   - Énergie, ressources brutes, production finale, points de sink, machines et coût de construction.
   - Pénuries propagées le long de la chaîne, surplus bloqués, palier de convoyeur ou de tuyau conseillé.

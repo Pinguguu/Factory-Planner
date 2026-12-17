@@ -19,7 +19,7 @@ const UI = {
     vFactory: 'Usine', vMap: 'Carte', mapTitle: 'Carte des ressources', mapShow: 'Afficher', mapAll: 'Tous', mapFree: 'Libres', mapUsedOnly: 'Utilisés',
     mapNode: 'Filon', mapGeyser: 'Geyser', mapSat: 'Puits de ressource', mapWell: 'Gisement de puits', mapSats: 'Puits', mapRate: 'Débit',
     mapAdd: 'Ajouter à l’usine', mapAddWell: 'Ajouter les puits', mapGoto: 'Voir dans l’usine', mapUnlink: 'Délier', mapUsed: 'UTILISÉ', mapAdded: 'ajouté(s) à l’usine',
-    balLimit: 'Calé sur', balUp: 'élément(s) en amont mis à jour', balDn: 'élément(s) mis à jour jusqu’au produit final', balNothing: 'Aucune connexion pour caler cette machine.', balSrc: 'sources augmentées', split: 'Répartition', splitMax: 'Débit maximum (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'Tout en auto', splitTo: 'Vers', splitHelp: 'En auto, la sortie est partagée comme un répartiteur : à parts égales, chaque machine prend ce dont elle a besoin et le reste passe aux autres. Fixe un maximum pour réserver ou limiter un débit.', boosts: 'Améliorations', noBoost: 'Aucun fragment ni Somersloop', slugsEq: 'Soit en limaces :', mapShowOn: 'Voir sur la carte', mapNoData: 'Les données des filons n’ont pas pu être chargées. Recharge la page sans cache (Cmd + Maj + R).', mapOcNote: 'à 250 % (plafonné par le convoyeur Mk.6)',
+    balLimit: 'Calé sur', balUp: 'élément(s) en amont mis à jour', balLine: 'élément(s) de la ligne mis à jour', wantTip: 'Tape la quantité voulue : toute la ligne de production se met à jour', wantHelp: 'Modifie une quantité : les machines en amont et en aval se recalculent.', balDn: 'élément(s) mis à jour jusqu’au produit final', balNothing: 'Aucune connexion pour caler cette machine.', balSrc: 'sources augmentées', split: 'Répartition', splitMax: 'Débit maximum (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'Tout en auto', splitTo: 'Vers', splitHelp: 'En auto, la sortie est partagée comme un répartiteur : à parts égales, chaque machine prend ce dont elle a besoin et le reste passe aux autres. Fixe un maximum pour réserver ou limiter un débit.', boosts: 'Améliorations', noBoost: 'Aucun fragment ni Somersloop', slugsEq: 'Soit en limaces :', mapShowOn: 'Voir sur la carte', mapNoData: 'Les données des filons n’ont pas pu être chargées. Recharge la page sans cache (Cmd + Maj + R).', mapOcNote: 'à 250 % (plafonné par le convoyeur Mk.6)',
     mapHelp: 'Clique un filon pour l’ajouter à ton usine avec sa pureté. Les filons déjà utilisés sont entourés d’orange. Glisser pour déplacer, molette ou pincer pour zoomer, double-clic pour zoomer, M pour changer de vue.',
     problems: 'Problèmes', cascade: 'machine(s) ralentie(s) en aval', noProblem: 'Aucun problème détecté', starved: 'Manque', missing: 'manque', surplusBlocked: 'Surplus bloqué',
     overBelt: 'Débit au-delà du convoyeur Mk.6', overPipe: 'Débit au-delà du tuyau Mk.2',
@@ -62,7 +62,7 @@ const UI = {
     vFactory: 'Factory', vMap: 'Map', mapTitle: 'Resource map', mapShow: 'Show', mapAll: 'All', mapFree: 'Free', mapUsedOnly: 'Used',
     mapNode: 'Node', mapGeyser: 'Geyser', mapSat: 'Resource well', mapWell: 'Well site', mapSats: 'Wells', mapRate: 'Rate',
     mapAdd: 'Add to factory', mapAddWell: 'Add the wells', mapGoto: 'Show in factory', mapUnlink: 'Unlink', mapUsed: 'USED', mapAdded: 'added to the factory',
-    balLimit: 'Matched to', balUp: 'upstream item(s) updated', balDn: 'item(s) updated down to the final product', balNothing: 'No connection to match this machine to.', balSrc: 'sources raised', split: 'Split', splitMax: 'Maximum rate (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'All auto', splitTo: 'To', splitHelp: 'In auto, the output is shared like a splitter: evenly, each machine takes what it needs and the rest goes to the others. Set a maximum to reserve or cap a flow.', boosts: 'Boosts', noBoost: 'No shards or Somersloops', slugsEq: 'In slugs:', mapShowOn: 'Show on map', mapNoData: 'Node data could not be loaded. Reload the page without cache (Cmd + Shift + R).', mapOcNote: 'at 250% (capped by Mk.6 belt)',
+    balLimit: 'Matched to', balUp: 'upstream item(s) updated', balLine: 'item(s) in the line updated', wantTip: 'Type the rate you want: the whole production line updates', wantHelp: 'Change a rate: upstream and downstream machines are recalculated.', balDn: 'item(s) updated down to the final product', balNothing: 'No connection to match this machine to.', balSrc: 'sources raised', split: 'Split', splitMax: 'Maximum rate (/min)', splitMaxShort: 'Max', splitAuto: 'Auto', splitAllAuto: 'All auto', splitTo: 'To', splitHelp: 'In auto, the output is shared like a splitter: evenly, each machine takes what it needs and the rest goes to the others. Set a maximum to reserve or cap a flow.', boosts: 'Boosts', noBoost: 'No shards or Somersloops', slugsEq: 'In slugs:', mapShowOn: 'Show on map', mapNoData: 'Node data could not be loaded. Reload the page without cache (Cmd + Shift + R).', mapOcNote: 'at 250% (capped by Mk.6 belt)',
     mapHelp: 'Click a node to add it to your factory with its purity. Nodes already in use are ringed in orange. Drag to pan, wheel or pinch to zoom, double-click to zoom in, M to switch view.',
     problems: 'Problems', cascade: 'machine(s) slowed down downstream', noProblem: 'No problem detected', starved: 'Shortage', missing: 'missing', surplusBlocked: 'Backed-up surplus',
     overBelt: 'Flow exceeds Mk.6 belt', overPipe: 'Flow exceeds Mk.2 pipe',
@@ -524,7 +524,8 @@ function renderInspector() {
         <div class="btns tri"><button class="btn" data-i="round" title="R">${t('round')}</button><button class="btn" data-i="balDown">${t('balanceDown')}</button><button class="btn" data-i="balUp">${t('balanceUp')}</button></div>
       </div>
       ${R.ins.length ? `<div class="sec"><h3>${t('inputs')}</h3>${io(R.ins, 'in')}</div>` : ''}
-      ${R.outs.length ? `<div class="sec"><h3>${t('outputs')}</h3>${io(R.outs, 'out')}</div>` : ''}
+      ${R.outs.length ? `<div class="sec"><h3>${t('outputs')}</h3>${R.outs.map(p => { const P = F.ports[n.id + '>' + p.item]; const low = P && P.flow < p.rate - 1e-6;
+        return `<div class="kv want">${img(p.item)}<span class="k">${esc(tn(p.item))}${low ? `<small class="bad"> · ${fmt(P.flow)}${t('perMin')}</small>` : ''}</span><input class="inp sm" type="number" min="0" step="any" data-want="${esc(p.item)}" value="${+p.rate.toFixed(4)}" title="${t('wantTip')}"><small>${t('perMin')}</small></div>`; }).join('')}<p class="muted" style="margin:6px 0 0;font-size:11px">${t('wantHelp')}</p></div>` : ''}
       ${splitHTML(n)}
       <div class="sec"><div class="kv"><span class="k">${t('power')}</span><span class="v ${p > 0 ? 'ok' : ''}">${p > 0 ? '+' : p < 0 ? '−' : ''}${fmtMW(Math.abs(p))}</span></div>
       <div class="kv"><span class="k">${t('efficiency')}</span><span class="v ${f < 0.9999 ? 'bad' : 'ok'}">${Math.round(f * 1000) / 10} %</span></div></div>
@@ -604,6 +605,7 @@ const insp = $('#inspector');
 function setClock(n, c) { const tot = (n.count || 0) * (n.clock || 1); n.clock = c; if (n.count) n.count = +(tot / c).toFixed(6); }
 insp.addEventListener('change', e => {
   if (e.target.dataset.lim) { const ed = S.edges.find(x => x.id === e.target.dataset.lim); if (!ed) return; commit(); const v = +e.target.value; if (v > 0) ed.limit = v; else delete ed.limit; render(); return; }
+  if (e.target.dataset.want) { const n = byId([...sel][0]); if (n) setWanted(n, e.target.dataset.want, +e.target.value); return; }
   const fEl = e.target.closest('[data-f]'); if (!fEl) return;
   const n = byId([...sel][0]); if (!n) return;
   const k = fEl.dataset.f, v = fEl.value;
@@ -611,8 +613,8 @@ insp.addEventListener('change', e => {
   if (k === 'recipe') changeRecipe(n, v);
   else if (k === 'count') n.count = Math.max(0, +v || 0);
   else if (k === 'clock' || k === 'clockR') setClock(n, Math.min(2.5, Math.max(0.01, (+v || 100) / 100)));
-  else if (k === 'rate') n.rate = Math.max(0, +v || 0);
-  else if (k === 'target') n.target = Math.max(0, +v || 0) || null;
+  else if (k === 'rate') { n.rate = Math.max(0, +v || 0); lineToast(propagateDown(n)); }
+  else if (k === 'target') { n.target = Math.max(0, +v || 0) || null; if (n.target) lineToast(propagateUp(n)); }
   else if (k === 'item') { const it = itemFromLabel(v); if (it && it !== n.item) { S.edges = S.edges.filter(x => x.from !== n.id && x.to !== n.id); n.item = it; } }
   render();
 });
@@ -763,6 +765,17 @@ function propagateDown(n) {
   for (const id of chain) { const u = byId(id); if (u.type === 'sink' && u.target) { const v = Math.floor(F.ports[id + '<' + u.item].recv * 1e4 + 1e-6) / 1e4; if (Math.abs(v - u.target) > 1e-6) { u.target = v; changed++; } } }
   return changed;
 }
+/* "I want X/min of this": set the machine count, then update the line above and below */
+function setWanted(n, item, v) {
+  if (n.type !== 'recipe' || !(v >= 0)) return;
+  const o = nodeRates({ ...n, count: 1 }).outs.find(p => p.item === item); if (!o || o.rate <= 0) return;
+  commit();
+  n.count = +(v / o.rate).toFixed(6);
+  let c = propagateUp(n);
+  if (S.edges.some(e => e.from === n.id)) c += propagateDown(n);
+  render(); lineToast(c, `${tn(item)} · ${fmt(v)}${t('perMin')}`);
+}
+function lineToast(c, head = '') { if (c || head) toast([head, c ? `${c} ${t('balLine')}` : ''].filter(Boolean).join(' · ')); }
 function balance(n, mode) {
   if (n.type !== 'recipe') return;
   // per-machine rates, so it also works when the count is 0
@@ -1172,7 +1185,7 @@ function computePlan() {
   const x = simplex(cols.map(c => c.cost), [...rows, ...capRows], cols.length);
   if (!x) return { error: t('plInfeasible') };
   const res = { recipes: [], imports: {}, targets, cols, x };
-  cols.forEach((c, j) => { const v = x[j]; if (v < 1e-5) return; if (c.kind === 'recipe') res.recipes.push({ r: c.r, count: v }); else res.imports[c.item] = (res.imports[c.item] || 0) + v; });
+  cols.forEach((c, j) => { const v = Math.round(x[j] * 1e5) / 1e5; if (v < 1e-5) return; if (c.kind === 'recipe') res.recipes.push({ r: c.r, count: v }); else res.imports[c.item] = (res.imports[c.item] || 0) + v; });
   // stats
   let power = 0, machines = 0;
   res.recipes.forEach(o => { const n = makeRecipeNode(o.r.Name, 0, 0, { count: o.count }); if (PL.round) roundNode(n); power += nodePower(n); machines += Math.ceil(n.count - 1e-9); });
