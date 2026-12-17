@@ -35,6 +35,7 @@ L'application s'ouvre alors dans sa propre fenêtre et fonctionne hors ligne. Le
   - Les 625 filons, puits et geysers sur la carte du jeu, avec la pureté en couleur (rouge, jaune, vert).
   - Filtres par ressource, par pureté et par état (libres ou déjà utilisés).
   - Un clic ajoute la foreuse ou l'extracteur à l'usine avec la bonne pureté. Les filons utilisés sont entourés d'orange.
+  - Maj + clic ou Maj + glisser pour sélectionner plusieurs filons et les ajouter d'un coup. Les filons identiques (même ressource, même pureté) peuvent être regroupés sur une seule machine.
   - Bouton « Voir sur la carte » sur chaque extracteur relié à un filon.
 - Plusieurs usines sauvegardées automatiquement dans le navigateur (menu « Mes usines » : créer, basculer, renommer, dupliquer, supprimer), export et import `.json`.
 
