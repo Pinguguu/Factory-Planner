@@ -50,7 +50,8 @@ const UI = {
       ['Glisser sur le fond', 'Sélection rectangulaire (Maj pour ajouter)'], ['Clic droit / molette / Espace + glisser', 'Déplacer la vue'],
       ['Ctrl + molette / pincer', 'Zoom'], ['Suppr', 'Supprimer la sélection'], ['Ctrl Z / Ctrl Maj Z', 'Annuler / Rétablir'],
       ['Ctrl C / X / V / D', 'Copier / Couper / Coller / Dupliquer'], ['Ctrl A', 'Tout sélectionner'], ['F', 'Ajuster la vue'], ['R', 'Arrondir la sélection'],
-      ['P', 'Ouvrir le planificateur'], ['G', 'Magnétisme de grille'], ['M', 'Basculer Usine / Carte']],
+      ['P', 'Ouvrir le planificateur'], ['G', 'Magnétisme de grille'], ['M', 'Basculer Usine / Carte'], ['N', 'Calculette']],
+    calc: 'Calculette', calcPh: 'ex. 2 × (45 + 30) / 60', calcErr: 'Calcul invalide', calcCopied: 'Résultat copié', calcHist: 'Historique', calcClear: 'Effacer', calcHelp: 'Entrée : garder le résultat · ↑ : reprendre le dernier · Échap : fermer',
     helpLegend: 'Port rouge : entrée en manque. Halo jaune : sortie qui bloque (surplus). Pointillés rouges : convoyeur insuffisant. Le pourcentage rouge sur une machine indique son efficacité réelle, propagée le long de la chaîne.',
   },
   en: {
@@ -92,7 +93,8 @@ const UI = {
       ['Drag on background', 'Box select (Shift to add)'], ['Right / middle click / Space + drag', 'Pan'],
       ['Ctrl + wheel / pinch', 'Zoom'], ['Delete', 'Delete selection'], ['Ctrl Z / Ctrl Shift Z', 'Undo / Redo'],
       ['Ctrl C / X / V / D', 'Copy / Cut / Paste / Duplicate'], ['Ctrl A', 'Select all'], ['F', 'Fit view'], ['R', 'Round selection'],
-      ['P', 'Open the planner'], ['G', 'Snap to grid'], ['M', 'Switch Factory / Map']],
+      ['P', 'Open the planner'], ['G', 'Snap to grid'], ['M', 'Switch Factory / Map'], ['N', 'Calculator']],
+    calc: 'Calculator', calcPh: 'e.g. 2 × (45 + 30) / 60', calcErr: 'Invalid expression', calcCopied: 'Result copied', calcHist: 'History', calcClear: 'Clear', calcHelp: 'Enter: keep the result · ↑: reuse the last one · Esc: close',
     helpLegend: 'Red port: starved input. Yellow halo: output backing up (surplus). Red dashes: undersupplied link. The red percentage on a machine is its real efficiency, propagated down the chain.',
   }
 };
@@ -1034,6 +1036,7 @@ document.addEventListener('keydown', e => {
   if (!$('#modal').hidden) { if (e.key === 'Escape') closeModal(); return; }
   const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
   if (!mod && k === 'm') { setView(mapMode ? 'factory' : 'map'); return; }
+  if (!mod && k === 'n') { toggleCalc(); e.preventDefault(); return; }
   if (mapMode) { if (k === 'escape') closePop(); else if (k === 'f') { mapFit(); drawMap(); } else if (k === 'p') openPlanner(); return; }
   if (k === ' ') { spaceDown = true; e.preventDefault(); return; }
   if (mod && k === 'z') { e.shiftKey ? redo() : undo(); e.preventDefault(); }
@@ -1715,7 +1718,6 @@ renderFacName();
 render();
 if (localStorage.getItem('fp.view') === 'map') setView('map');
 window.__fp = { get S() { return S; }, get FAC() { return FAC; }, computePlan, buildFromPlan, PL, simplex, F: () => F, openPop: id => openPop(MAP_BY_ID[id]) };
-})();
 
 /* =====================================================================
    INSTALLABLE APP (PWA)
@@ -1729,3 +1731,101 @@ function installApp() {
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('[data-act=install]').hidden = false; });
 addEventListener('appinstalled', () => { installEvt = null; $('[data-act=install]').hidden = true; toast(t('installed')); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+
+/* =====================================================================
+   CALCULATOR (N)
+   ===================================================================== */
+// safe expression parser: + - * / ^ % ( ), × ÷, French decimal comma, "ans"
+function calcEval(src, ans) {
+  const str = src.replace(/×|x(?=\s*[\d(.])/g, '*').replace(/÷|:/g, '/').replace(/−/g, '-').replace(/(\d),(\d)/g, '$1.$2').replace(/\s+/g, '').toLowerCase();
+  let i = 0;
+  const peek = () => str[i];
+  const num = () => {
+    if (str.startsWith('ans', i)) { i += 3; return ans; }
+    if (str.startsWith('pi', i)) { i += 2; return Math.PI; }
+    const m = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/.exec(str.slice(i)); if (!m) throw 0; i += m[0].length; return +m[0];
+  };
+  const atom = () => {
+    if (peek() === '(') { i++; const v = expr(); if (peek() !== ')') throw 0; i++; return v; }
+    if (peek() === '-') { i++; return -atom(); }
+    if (peek() === '+') { i++; return atom(); }
+    if (str.startsWith('sqrt', i)) { i += 4; return Math.sqrt(atom()); }
+    return num();
+  };
+  const post = () => { let v = atom(); while (peek() === '%') { i++; v /= 100; } return v; };
+  const pow = () => { const b = post(); if (peek() === '^') { i++; return Math.pow(b, unary()); } return b; };
+  const unary = () => { if (peek() === '-') { i++; return -unary(); } return pow(); };
+  const term = () => { let v = unary(); for (;;) { const c = peek(); if (c === '*') { i++; v *= unary(); } else if (c === '/') { i++; v /= unary(); } else if (c === '(' || (c && /[\d.ap]/.test(c))) v *= unary(); else return v; } };
+  const expr = () => { let v = term(); for (;;) { const c = peek(); if (c === '+') { i++; v += term(); } else if (c === '-') { i++; v -= term(); } else return v; } };
+  if (!str) return null;
+  const v = expr(); if (i < str.length || !isFinite(v)) throw 0; return v;
+}
+const calcFmt = v => (Math.abs(v) >= 1e15 || (v !== 0 && Math.abs(v) < 1e-6)) ? v.toExponential(6) : (+v.toFixed(8)).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: 8 });
+let CALC = Object.assign({ x: null, y: null, hist: [] }, JSON.parse(localStorage.getItem('fp.calc') || '{}'));
+const saveCalc = () => localStorage.setItem('fp.calc', JSON.stringify(CALC));
+let calcAns = 0, calcLast = null;
+function buildCalc() {
+  const el = document.createElement('div'); el.id = 'calc'; el.hidden = true;
+  el.innerHTML = `<div class="ch"><img src="ui/numbers.png" class="inv" alt=""><span data-t="calc"></span><button class="cx" data-c="close" aria-label="close">✕</button></div>
+    <div class="cb"><input class="inp" id="calcIn" autocomplete="off" spellcheck="false"><div class="cres" id="calcRes" data-c="copy"></div>
+    <div class="ckeys">${['(', ')', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '0', ',', '⌫', '='].map(k => `<button data-k="${k}"${k === '=' ? ' class="eq"' : /[÷×−+%()]/.test(k) ? ' class="op"' : ''}>${k}</button>`).join('')}</div>
+    <div class="chh"><span data-t="calcHist"></span><button data-c="clear" data-t="calcClear"></button></div><div class="chist" id="calcHist"></div>
+    <div class="chelp" data-t="calcHelp"></div></div>`;
+  document.body.appendChild(el);
+  const inp = $('#calcIn', el);
+  const update = () => {
+    const r = $('#calcRes', el);
+    try { calcLast = calcEval(inp.value, calcAns); r.textContent = calcLast == null ? '' : '= ' + calcFmt(calcLast); r.classList.remove('bad'); }
+    catch { calcLast = null; r.textContent = inp.value.trim() ? t('calcErr') : ''; r.classList.add('bad'); }
+  };
+  const keep = () => {
+    if (calcLast == null) return;
+    CALC.hist.unshift({ e: inp.value.trim(), v: calcLast }); CALC.hist = CALC.hist.slice(0, 30); saveCalc();
+    calcAns = calcLast; inp.value = calcFmt(calcLast).replace(/\s| /g, ''); drawHist(); update(); inp.select();
+  };
+  const drawHist = () => { $('#calcHist', el).innerHTML = CALC.hist.map((h, j) => `<div class="hrow" data-h="${j}"><span class="he">${esc(h.e)}</span><span class="hv">${calcFmt(h.v)}</span></div>`).join(''); };
+  inp.addEventListener('input', update);
+  inp.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); keep(); }
+    else if (e.key === 'Escape') { e.preventDefault(); toggleCalc(false); }
+    else if (e.key === 'ArrowUp' && CALC.hist[0]) { e.preventDefault(); inp.value = CALC.hist[0].e; update(); }
+  });
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-k],[data-c],[data-h]'); if (!b) return;
+    if (b.dataset.k) {
+      const k = b.dataset.k;
+      if (k === '=') keep();
+      else if (k === '⌫') inp.value = inp.value.slice(0, -1);
+      else inp.value += k;
+      update(); inp.focus();
+    } else if (b.dataset.c === 'close') toggleCalc(false);
+    else if (b.dataset.c === 'clear') { CALC.hist = []; saveCalc(); drawHist(); inp.focus(); }
+    else if (b.dataset.c === 'copy' && calcLast != null) { navigator.clipboard?.writeText(String(+calcLast.toFixed(8))).then(() => toast(t('calcCopied')), () => {}); }
+    else if (b.dataset.h != null) { const h = CALC.hist[+b.dataset.h]; if (h) { inp.value = h.e; update(); inp.focus(); } }
+  });
+  // drag by the title bar
+  const head = $('.ch', el);
+  head.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    const r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    const mv = ev => { CALC.x = Math.max(0, Math.min(innerWidth - r.width, ev.clientX - dx)); CALC.y = Math.max(0, Math.min(innerHeight - 40, ev.clientY - dy)); placeCalc(); };
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); saveCalc(); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); e.preventDefault();
+  });
+  drawHist();
+  return el;
+}
+function placeCalc() {
+  const el = $('#calc'); if (!el) return;
+  const w = el.offsetWidth || 300, h = el.offsetHeight || 460;
+  const x = CALC.x ?? innerWidth - w - 24, y = CALC.y ?? innerHeight - h - 24;
+  el.style.left = Math.max(0, Math.min(innerWidth - w, x)) + 'px'; el.style.top = Math.max(0, Math.min(innerHeight - 40, y)) + 'px';
+}
+function toggleCalc(show) {
+  const el = $('#calc') || buildCalc();
+  el.hidden = show === undefined ? !el.hidden : !show;
+  if (!el.hidden) { $$('[data-t]', el).forEach(x => x.textContent = t(x.dataset.t)); $('#calcIn', el).placeholder = t('calcPh'); placeCalc(); $('#calcIn', el).focus(); $('#calcIn', el).select(); }
+}
+addEventListener('resize', placeCalc);
+})();

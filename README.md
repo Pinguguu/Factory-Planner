@@ -50,6 +50,7 @@ L'application s'ouvre alors dans sa propre fenêtre et fonctionne hors ligne. Le
 | P | Planificateur |
 | G | Magnétisme de grille |
 | M | Basculer Usine / Carte |
+| N | Calculette |
 
 ## Structure
 

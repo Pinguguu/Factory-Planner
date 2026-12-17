@@ -314,3 +314,29 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid var(--l
 .tb.install{border-color:var(--orange);color:var(--orange)}
 .tb.install img{transform:rotate(180deg)}
 .tb[hidden]{display:none}
+
+/* calculator */
+#calc{position:fixed;z-index:60;width:300px;background:var(--panel);border:1px solid var(--orange);box-shadow:0 14px 40px rgba(0,0,0,.6)}
+#calc[hidden]{display:none}
+#calc .ch{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);cursor:move;user-select:none;font:600 14px var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--orange)}
+#calc .ch img{width:18px;height:18px}
+#calc .cx{margin-left:auto;background:none;border:0;color:var(--dim);cursor:pointer;font-size:14px}
+#calc .cx:hover{color:#fff}
+#calc .cb{padding:10px}
+#calc #calcIn{width:100%;height:40px;font:500 18px var(--body);text-align:right}
+#calc .cres{min-height:30px;padding:4px 2px 8px;text-align:right;font:600 22px var(--head);letter-spacing:.02em;color:var(--orange);cursor:copy;word-break:break-all}
+#calc .cres.bad{color:var(--dim);font-size:14px;cursor:default}
+#calc .ckeys{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#calc .ckeys button{height:38px;border:1px solid var(--line);background:var(--bg2);color:#ddd;font:600 17px var(--head);cursor:pointer;border-radius:2px}
+#calc .ckeys button:hover{border-color:var(--line2);background:#262626}
+#calc .ckeys .op{color:var(--orange)}
+#calc .ckeys .eq{background:var(--orange);border-color:var(--orange);color:#1a1a1a}
+#calc .chh{display:flex;align-items:center;margin:10px 0 4px;font:600 11px var(--head);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+#calc .chh button{margin-left:auto;background:none;border:0;color:var(--dim);font:inherit;cursor:pointer}
+#calc .chh button:hover{color:var(--orange)}
+#calc .chist{max-height:120px;overflow:auto;scrollbar-width:thin;scrollbar-color:#444 transparent}
+#calc .hrow{display:flex;gap:8px;padding:3px 4px;font-size:13px;cursor:pointer}
+#calc .hrow:hover{background:#262626}
+#calc .he{flex:1;min-width:0;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#calc .hv{font-weight:600}
+#calc .chelp{margin-top:8px;font-size:11px;color:var(--dim)}
